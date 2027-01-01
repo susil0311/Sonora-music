@@ -34,6 +34,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -58,7 +59,10 @@ constructor(
 ) : ViewModel() {
     val query = MutableStateFlow("")
     // cancel history and network work when the last search panel closes
-    val viewState = query
+    private val attempts = MutableStateFlow(0)
+    fun retrySuggestions() { attempts.value++ }
+
+    val viewState = combine(query, attempts) { text, _ -> text }
         .flatMapLatest { query ->
             val matches = if (query.isEmpty()) channelFlow {
                 // show history right away and give home a chance to finish before asking for its feed again
@@ -106,10 +110,10 @@ constructor(
     private fun typedState(query: String): Flow<SearchSuggestionViewState> {
         val onPhone = libraryMatches(query)
         val source = sourceMatches(query)
-            ?: return onPhone.map { SearchSuggestionViewState(history = it.history, items = it.items) }
+            ?: return onPhone.map { SearchSuggestionViewState(history = it.history, items = it.items, libraryOnly = true) }
         return combine(
             onPhone,
-            source.onStart { emit(SearchSuggestionViewState(isLoading = true)) },
+            source.catch { emit(SearchSuggestionViewState(sourceFailed = true)) }.onStart { emit(SearchSuggestionViewState(isLoading = true)) },
         ) { mine, found ->
             val hideExplicit = context.dataStore.get(HideExplicitKey, false)
             found.withLibrary(mine.history, mine.items.filterExplicit(hideExplicit))
@@ -162,7 +166,7 @@ constructor(
         } finally {
             matcher?.flush()
         }
-        emit(SearchSuggestionViewState(suggestions = queries, items = matchedItems))
+        emit(SearchSuggestionViewState(suggestions = queries, items = matchedItems, sourceFailed = found == null))
     }
 
     private fun catalogMatches(query: String): Flow<SearchSuggestionViewState> = flow {
@@ -189,10 +193,15 @@ constructor(
 
         // the live suggestions often carry fewer songs than the top matches show, so a real song search fills the rest
         val needsSongs = parsedUrl == null && rawItems.count { it is SongItem } < TopMatchCount
+        var failed = if (parsedUrl != null) parsedItem == null else result == null
         val extraSongs = if (needsSongs) {
             // what's here already doesn't wait for that second search
             emit(preview(emptyList(), emptyList()).copy(isLoading = true))
-            CatalogBackend.search(query, SearchFilter.FILTER_SONG).getOrNull()?.items
+            // Let a newer keystroke cancel the fallback before starting another request.
+            delay(150)
+            val response = CatalogBackend.search(query, SearchFilter.FILTER_SONG).getOrNull()
+            failed = response == null && rawItems.isEmpty() && result?.queries.isNullOrEmpty()
+            response?.items
                 ?.filterIsInstance<SongItem>()
                 ?.filterExplicit(hideExplicit)
                 ?.filterVideoSongs(hideVideoSongs)
@@ -201,7 +210,8 @@ constructor(
         } else {
             emptyList()
         }
-        emit(preview(extraSongs, UserRecommendationsCache.songs.value))
+        val related = if (rawItems.isEmpty() && extraSongs.isEmpty()) emptyList() else UserRecommendationsCache.songs.value
+        emit(preview(extraSongs, related).copy(sourceFailed = failed))
     }
 
     private suspend fun fetchParsedUrlItem(parsedUrl: MediaUrlParser.ParsedUrl): CatalogItem? {
@@ -229,6 +239,8 @@ data class SearchSuggestionViewState(
     val isFromLink: Boolean = false,
     val isLoading: Boolean = false,
     val forQuery: String = "",
+    val sourceFailed: Boolean = false,
+    val libraryOnly: Boolean = false,
 )
 
 /** what the phone already has beside what the source sent, past searches aren't offered again as suggestions */

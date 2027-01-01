@@ -299,6 +299,7 @@ private fun <T> HomeTrackGrid(
     key: (Int, T) -> Any,
     content: @Composable (index: Int, item: T) -> Unit,
 ) {
+    if (items.isEmpty()) return
     val rows = min(3, items.size)
     val snapLayoutInfoProvider = remember(state) {
         SnapLayoutInfoProvider(lazyGridState = state, positionInLayout = { _, _ -> 0f })
@@ -411,7 +412,7 @@ fun CommunityPlaylistCard(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             item.songs.take(3).forEach { song ->
                                 AsyncImage(
-                                    model = song.thumbnail.resize(256, 256),
+                                    model = remember(song.thumbnail) { song.thumbnail.resize(256, 256) },
                                     contentDescription = null,
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.lookCover()
@@ -423,7 +424,7 @@ fun CommunityPlaylistCard(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             item.songs.drop(3).take(2).forEach { song ->
                                 AsyncImage(
-                                    model = song.thumbnail.resize(256, 256),
+                                    model = remember(song.thumbnail) { song.thumbnail.resize(256, 256) },
                                     contentDescription = null,
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.lookCover()
@@ -613,6 +614,7 @@ private fun HomeShell() {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     navController: NavController,
@@ -734,12 +736,17 @@ fun HomeScreen(
 
     val isLoading: Boolean by viewModel.isLoading.collectAsStateWithLifecycle()
     val isLoadingMore by viewModel.isLoadingMore.collectAsStateWithLifecycle()
+    val refreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+    val feedFailed by viewModel.feedFailed.collectAsStateWithLifecycle()
+    val moreFailed by viewModel.moreFailed.collectAsStateWithLifecycle()
+    val offlineHome by rememberPreference(com.mochyy.mochymusic.constants.OfflineModeKey, defaultValue = false)
+    val pageSignal by viewModel.pageSignal.collectAsStateWithLifecycle()
     val youtubeSignedIn = rememberYouTubeSignedIn()
     val catalogAvailable by com.mochyy.mochymusic.backend.CatalogBackend.isAvailable.collectAsState()
     // keeplistening stays null until the first local load lands, and right after a launch home shows its bones through the intro and reveals its content after
     val launchHold = rememberLaunchHold()
     ReportLaunchHomeComposed()
-    val isFirstLoad = isLoading || keepListening == null || launchHold
+    val isFirstLoad = (isLoading && keepListening.isNullOrEmpty() || keepListening == null || launchHold) && !feedFailed
     val revealSeen = rememberRevealSeenState()
 
     val startListeningGridState = rememberTrackGridState()
@@ -823,24 +830,20 @@ fun HomeScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
-        // keyed on the page token as well as the scroll position, a short feed never scrolls so when a fresh token replaced the stale one nothing asked for the next page and home stopped affter a section or two
+    LaunchedEffect(lazylistState, viewModel, launchHold) {
         snapshotFlow {
-            val layoutInfo = lazylistState.layoutInfo
-            val lastVisibleIndex = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
-            homePage?.continuation?.takeIf { lastVisibleIndex >= layoutInfo.totalItemsCount - 3 }
-        }
-            .distinctUntilChanged()
-            .collect { continuation ->
-                if (continuation != null) viewModel.loadMoreYouTubeItems(continuation)
-            }
+            val layout = lazylistState.layoutInfo
+            val last = layout.visibleItemsInfo.lastOrNull()?.index ?: -1
+            if (last >= 0 && last >= layout.totalItemsCount - 3 && !launchHold && !isLoadingMore &&
+                !offlineHome && !feedFailed && !moreFailed && homePage != null
+            ) pageSignal to homePage?.continuation else null
+        }.collect { if (it != null) viewModel.loadMoreHome() }
     }
 
     NetworkReload(
         onReload = viewModel::refresh
     )
 
-    // no pull to refresh, home refreshes itself from what you play, the view model follows the player for skips and decides whether a refresh is due when the player is closed or home comes back
     LaunchedEffect(playerConnection) { viewModel.attachPlayer(playerConnection) }
     LaunchedEffect(playerBottomSheetState) {
         val sheet = playerBottomSheetState ?: return@LaunchedEffect
@@ -1228,14 +1231,6 @@ fun HomeScreen(
         }
     }
 
-    // keep the restored row position on a tab switch, reset only when new picks arrive
-    LaunchedEffect(quickPicksLazyGridState) {
-        snapshotFlow { mostPlayedSongsForHome }.drop(1).collect { quickPicksLazyGridState.scrollToItem(0) }
-    }
-    LaunchedEffect(forgottenFavoritesLazyGridState) {
-        snapshotFlow { forgottenFavorites }.drop(1).collect { forgottenFavoritesLazyGridState.scrollToItem(0) }
-    }
-
     val baseTypography = MaterialTheme.typography
     val homeTypography = remember(baseTypography) {
         val tightenSp = 0.6f
@@ -1363,6 +1358,11 @@ fun HomeScreen(
                     .fillMaxSize()
             ) {
                 val backgroundColor = Color.Black
+                androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+                    isRefreshing = refreshing,
+                    onRefresh = viewModel::refresh,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
                 CompositionLocalProvider(
                     com.mochyy.mochymusic.ui.component.LocalGridItemPadding provides 0.dp
                 ) {
@@ -1892,9 +1892,19 @@ fun HomeScreen(
                     }
                 }
 
+                if (!offlineHome && (feedFailed || moreFailed)) {
+                    item(key = "home_retry") {
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            androidx.compose.material3.TextButton(onClick = {
+                                if (feedFailed) viewModel.refresh() else viewModel.loadMoreHome(retry = true)
+                            }) { Text(stringResource(R.string.retry)) }
+                        }
+                    }
+                }
                 item(key = "bottom_spacer", contentType = "spacer") {
                     Spacer(modifier = Modifier.height(30.dp))
                 }
+            }
             }
             }
 

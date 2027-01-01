@@ -982,9 +982,9 @@ class HomeViewModel @Inject constructor(
                         if (filteredItems.isEmpty()) null else section.copy(items = filteredItems)
                     }
                     homePage.value = page.copy(sections = songVersionsOf(filteredSections))
-                    homeFeedCache.saveHomePage(homePage.value!!)
+                    homeFeedCache.saveHomePage(homePage.value ?: return@onSuccess)
                     refreshUserRecommendations()
-                }.onFailure { reportException(it) }
+                }.onFailure { feedFailed.value = true; reportException(it) }
             }
             launchSafely {
                 CatalogBackend.explore().onSuccess { page ->
@@ -1071,12 +1071,21 @@ class HomeViewModel @Inject constructor(
                 reloadRequested = false
                 loadOnce()
             } while (reloadRequested)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            feedFailed.value = true
+            reportException(e)
         } finally {
+            isLoading.value = false
             loadMutex.unlock()
+            pageSignal.value++
         }
     }
 
     private suspend fun loadOnce() {
+        pageEpoch.incrementAndGet()
+        moreFailed.value = false
         isLoading.value = true
         signals.markRefreshed()
         artistPages.clear()
@@ -1084,7 +1093,8 @@ class HomeViewModel @Inject constructor(
         selectedChip.value = null
         previousHomePage.value = null
         moodsAdded.clear()
-        moreFailedAt = 0L
+        usedTokens.clear()
+        feedFailed.value = false
 
         loadLocalDataPhase()
         isLoading.value = false
@@ -1194,72 +1204,68 @@ class HomeViewModel @Inject constructor(
     private val _isLoadingMore = MutableStateFlow(false)
     val isLoadingMore: StateFlow<Boolean> = _isLoadingMore
 
-    fun loadMoreYouTubeItems(continuation: String?) {
-        if (continuation == null || _isLoadingMore.value || activeHomeServiceName.value != null) return
+    val feedFailed = MutableStateFlow(false)
+    val moreFailed = MutableStateFlow(false)
+    val pageSignal = MutableStateFlow(0)
+    private val pageEpoch = java.util.concurrent.atomic.AtomicLong()
+    private val moodsAdded = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val usedTokens = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
-        viewModelScope.launch(Dispatchers.IO) {
-            _isLoadingMore.value = true
-            val hideExplicit = context.dataStore.get(HideExplicitKey, false)
-            val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
-            val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, true)
-            val hideAi = hidesAi()
-            val nextSections = CatalogBackend.home(continuation).getOrNull() ?: run {
-                moreFailedAt = SystemClock.elapsedRealtime()
-                _isLoadingMore.value = false
-                return@launch
-            }
-
-            // filter only the newly appended page instead of reprocessing all previously loaded sections
-            val filteredNext = songVersionsOf(nextSections.sections).mapNotNull { section ->
-                if (isCommunityOrTrendingSection(section.title)) return@mapNotNull null
-                val filteredItems = section.items.filterExplicit(hideExplicit).filterVideoSongs(hideVideoSongs).filterYoutubeShorts(hideYoutubeShorts)
-                    .withoutAi(hideAi).distinctBy { it.id }
-                if (filteredItems.isEmpty()) null else section.copy(items = filteredItems)
-            }
-            homePage.value = nextSections.copy(
-                chips = homePage.value?.chips,
-                sections = homePage.value?.sections.orEmpty() + filteredNext,
-            )
-            _isLoadingMore.value = false
-        }
-    }
-
-    // the moods along the top of the feed whose rows were already added under it, and when asking for more last went wrong
-    private val moodsAdded = HashSet<String>()
-    private var moreFailedAt = 0L
-
-    // home keeps going as it's scrolled: youtube's next page while there is one, then its moods one after another
-    fun loadMoreHome() {
-        if (_isLoadingMore.value || activeHomeServiceName.value != null || loadMutex.isLocked) return
-        if (moreFailedAt != 0L && SystemClock.elapsedRealtime() - moreFailedAt < 10_000L) return
+    fun loadMoreHome(retry: Boolean = false) {
+        if (loadMutex.isLocked || activeHomeServiceName.value != null || !CatalogBackend.isAvailable.value || !homeUsesCatalog()) return
+        if (feedFailed.value || (moreFailed.value && !retry)) return
+        val epoch = pageEpoch.get()
         val shown = homePage.value ?: return
-        if (shown.continuation != null) return loadMoreYouTubeItems(shown.continuation)
-        if (selectedChip.value != null) return
-        val mood = shown.chips.orEmpty().firstOrNull { chip -> chip.endpoint?.params?.let { it !in moodsAdded } == true } ?: return
-        val params = mood.endpoint?.params ?: return
-        _isLoadingMore.value = true
+        val token = shown.continuation?.takeUnless { it in usedTokens }
+        val params = if (token == null && selectedChip.value == null) {
+            shown.chips.orEmpty().firstNotNullOfOrNull { chip ->
+                chip.endpoint?.params?.takeIf { it.isNotBlank() && it !in moodsAdded }
+            }
+        } else null
+        if (token == null && params == null) return
+        if (!_isLoadingMore.compareAndSet(false, true)) return
+        moreFailed.value = false
         viewModelScope.launch(Dispatchers.IO) {
+            fun current() = epoch == pageEpoch.get() && homePage.value === shown && !loadMutex.isLocked
             try {
+                if (context.dataStore.get(OfflineModeKey, false) || !homeUsesCatalog() || !current()) return@launch
                 val hideExplicit = context.dataStore.get(HideExplicitKey, false)
-                val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
-                val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, true)
+                val hideVideos = context.dataStore.get(HideVideoSongsKey, false)
+                val hideShorts = context.dataStore.get(HideYoutubeShortsKey, true)
                 val hideAi = hidesAi()
-                val next = CatalogBackend.home(params = params).getOrNull()
-                if (next == null) {
-                    moreFailedAt = SystemClock.elapsedRealtime()
+                suspend fun request() = if (token != null) CatalogBackend.home(token).getOrNull()
+                    else CatalogBackend.home(params = params).getOrNull()
+                val next = request() ?: run {
+                    delay(1200)
+                    if (!current() || context.dataStore.get(OfflineModeKey, false)) return@launch
+                    request()
+                } ?: run {
+                    if (current()) moreFailed.value = true
                     return@launch
                 }
-                moodsAdded += params
-                val titles = homePage.value?.sections.orEmpty().mapTo(HashSet()) { it.title.lowercase() }
+                if (!current()) return@launch
+                val titles = shown.sections.mapTo(HashSet()) { it.title.lowercase() }
+                val hidden = NotRecommended.songs
                 val rows = songVersionsOf(next.sections).mapNotNull { section ->
-                    if (isCommunityOrTrendingSection(section.title) || !titles.add(section.title.lowercase())) return@mapNotNull null
-                    val items = section.items.filterExplicit(hideExplicit).filterVideoSongs(hideVideoSongs).filterYoutubeShorts(hideYoutubeShorts)
-                        .withoutAi(hideAi).distinctBy { it.id }
+                    if (isCommunityOrTrendingSection(section.title)) return@mapNotNull null
+                    if (params != null && !titles.add(section.title.lowercase())) return@mapNotNull null
+                    val items = section.items.filterExplicit(hideExplicit).filterVideoSongs(hideVideos)
+                        .filterYoutubeShorts(hideShorts).withoutAi(hideAi).distinctBy { it.id }
+                        .filterNot { it.id in hidden }
                     section.copy(items = items).takeIf { items.isNotEmpty() }
                 }
-                // the page may have been reloaded or narrowed to one mood while this was on its way
-                if (selectedChip.value != null) return@launch
-                homePage.value = homePage.value?.let { now -> now.copy(sections = now.sections + rows, continuation = now.continuation ?: next.continuation) }
+                val nextToken = next.continuation?.takeUnless { it == token || it in usedTokens }
+                val updated = shown.copy(sections = shown.sections + rows, continuation = nextToken)
+                if (current() && homePage.compareAndSet(shown, updated)) {
+                    token?.let { usedTokens.add(it) }
+                    params?.let { moodsAdded.add(it) }
+                    pageSignal.value++
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (current()) moreFailed.value = true
+                reportException(e)
             } finally {
                 _isLoadingMore.value = false
             }
@@ -1267,6 +1273,9 @@ class HomeViewModel @Inject constructor(
     }
 
     fun toggleChip(chip: HomePage.Chip?) {
+        val epoch = pageEpoch.incrementAndGet()
+        moreFailed.value = false
+        usedTokens.clear()
         if (chip == null || chip == selectedChip.value && previousHomePage.value != null) {
             homePage.value = previousHomePage.value
             previousHomePage.value = null
@@ -1285,6 +1294,7 @@ class HomeViewModel @Inject constructor(
             val hideAi = hidesAi()
             val nextSections = CatalogBackend.home(params = chip.endpoint?.params).getOrNull() ?: return@launch
 
+            if (epoch != pageEpoch.get()) return@launch
             homePage.value = nextSections.copy(
                 chips = homePage.value?.chips,
                 sections = songVersionsOf(

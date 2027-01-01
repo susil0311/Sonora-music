@@ -5,7 +5,13 @@ package com.mochyy.mochymusic.ui.screens.search
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
+import com.mochyy.mochymusic.ui.menu.SongMenu
+import com.mochyy.mochymusic.ui.menu.YouTubeSongMenu
+import com.mochyy.mochymusic.ui.menu.YouTubeAlbumMenu
+import com.mochyy.mochymusic.ui.menu.YouTubeArtistMenu
+import com.mochyy.mochymusic.ui.menu.YouTubePlaylistMenu
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -159,7 +165,8 @@ fun SearchScreen(
     var preferred by rememberSaveable { mutableStateOf<String?>(null) }
     val selected = providers.firstOrNull { it.first == preferred }
     val localOnlySearch = remember(offlineMode, routePlan, svcVersion, catalogAvailable) {
-        offlineMode || com.mochyy.mochymusic.modules.graph.AppRoutes.searchSources().isEmpty()
+        offlineMode || (activeServiceName == null && (!catalogAvailable ||
+            com.mochyy.mochymusic.modules.graph.AppRoutes.searchSources().isEmpty()))
     }
     val profilePicStr by rememberPreference(ProfilePicUriKey, defaultValue = "")
 
@@ -344,6 +351,7 @@ fun SearchScreen(
                             topPadding = inset,
                             query = query.text,
                             state = suggestionState,
+                            onRetry = suggestionViewModel::retrySuggestions,
                             onFill = { text ->
                                 query = TextFieldValue(text, TextRange(text.length))
                             },
@@ -584,6 +592,7 @@ internal fun SearchActiveContent(
     expandedTop: Dp = 0.dp,
     people: List<com.mochyy.mochymusic.social.SocialPerson> = emptyList(),
     myId: String? = null,
+    onRetry: (() -> Unit)? = null,
     onToggleFollow: ((com.mochyy.mochymusic.social.SocialPerson) -> Unit)? = null,
 ) {
     val playerConnection = LocalPlayerConnection.current
@@ -591,8 +600,7 @@ internal fun SearchActiveContent(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val offlineMode by rememberPreference(com.mochyy.mochymusic.constants.OfflineModeKey, defaultValue = false)
-    // while typing, the last letter's rows stay the few frames the phone's own matches take, so the loader doesn't flash on every key
-    if (state.forQuery != query && (state.forQuery.isEmpty() || query.isEmpty())) {
+    if (state.forQuery != query) {
         Box(Modifier.fillMaxSize().padding(top = topPadding), contentAlignment = Alignment.TopCenter) { SearchPillLoader() }
         return
     }
@@ -621,37 +629,17 @@ internal fun SearchActiveContent(
             openLibraryItem(picked, navController, playerConnection, songs)
         }
     }
-    val catalogAvailable by com.mochyy.mochymusic.backend.CatalogBackend.isAvailable.collectAsState()
-    val localOnly = offlineMode || !catalogAvailable || com.mochyy.mochymusic.modules.graph.AppRoutes.searchSources().isEmpty()
+    val localOnly = offlineMode || state.libraryOnly
     val revealSeen = rememberRevealSeenState()
     val bottomInset = LocalPlayerAwareWindowInsets.current
         .asPaddingValues()
         .calculateBottomPadding()
 
-    // keep recommendations & live suggestions fixed to the top whenever query changes or new top sections prepend
+    // Only a new query should reset a list the user has already scrolled.
     val handleSearch = query.trim().startsWith("@")
     LaunchedEffect(query) {
         listState.scrollToItem(0)
     }
-    val topAnchorKey = remember(query, handleSearch, state, people) {
-        if (query.isEmpty()) {
-            state.history.firstOrNull()?.query ?: state.recommendedSongs.firstOrNull()?.id
-        } else {
-            (if (handleSearch) people.firstOrNull()?.id else null)
-                ?: state.libraryItems.firstOrNull()?.id
-                ?: state.topMatches.firstOrNull()?.id
-                ?: state.suggestions.firstOrNull()
-                ?: people.firstOrNull()?.id
-                ?: state.items.firstOrNull()?.id
-                ?: state.recommendedSongs.firstOrNull()?.id
-        }
-    }
-    LaunchedEffect(topAnchorKey) {
-        if (!listState.isScrollInProgress && listState.firstVisibleItemIndex <= 2) {
-            listState.scrollToItem(0)
-        }
-    }
-
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
@@ -703,7 +691,7 @@ internal fun SearchActiveContent(
                     key = { "empty_rec_${it.id}" },
                     contentType = { "ytItem" },
                 ) { song ->
-                    SuggestionResultRow(
+                    SuggestionResultRow(navController,
                         item = song,
                         onClick = {
                             if (localOnly) {
@@ -773,7 +761,7 @@ internal fun SearchActiveContent(
                     contentType = { "ytItem" },
                 ) { item ->
                     ArrivingRow("library_${item.id}", revealSeen) {
-                        SuggestionResultRow(item = item, onClick = { openFromLibrary(item) })
+                        SuggestionResultRow(navController, item = item, onClick = { openFromLibrary(item) })
                     }
                 }
             }
@@ -797,7 +785,7 @@ internal fun SearchActiveContent(
                     contentType = { "topMatch" },
                 ) { song ->
                     ArrivingRow("top_match_${song.id}", revealSeen) {
-                        TopMatchSongPill(
+                        TopMatchSongPill(navController,
                             song = song,
                             onClick = {
                                 if (localOnly) {
@@ -813,7 +801,7 @@ internal fun SearchActiveContent(
 
             if (artist != null) {
                 item(key = "artist_${artist.id}") {
-                    SuggestionResultRow(artist) { navController.navigate("artist/${artist.id}") }
+                    SuggestionResultRow(navController, artist) { navController.navigate("artist/${artist.id}") }
                 }
                 renderedSection = true
             }
@@ -836,7 +824,7 @@ internal fun SearchActiveContent(
                     contentType = { "ytItem" },
                 ) { song ->
                     ArrivingRow("song_rec_${song.id}", revealSeen) {
-                        SuggestionResultRow(
+                        SuggestionResultRow(navController,
                             item = song,
                             onClick = {
                                 if (localOnly) {
@@ -880,17 +868,12 @@ internal fun SearchActiveContent(
                     }
                 }
                 items(
-                    items = answer.suggestions.take(3),
+                    items = answer.suggestions.distinct().take(3),
                     key = { "suggestion_$it" },
                     contentType = { "suggestion" },
                 ) { suggestion ->
                     ArrivingRow("suggestion_$suggestion", revealSeen) {
-                        SearchSimpleRow(
-                            text = suggestion,
-                            pill = true,
-                            onClick = { onSubmit(suggestion) },
-                            trailing = { RowGlyph(R.drawable.arrow_top_left) { onFill(suggestion) } },
-                        )
+                        TextSuggestion(suggestion, onSubmit, onFill)
                     }
                 }
             }
@@ -916,7 +899,7 @@ internal fun SearchActiveContent(
                     contentType = { "ytItem" },
                 ) { item ->
                     ArrivingRow("item_${item.id}", revealSeen) {
-                        SuggestionResultRow(
+                        SuggestionResultRow(navController,
                             item = item,
                             onClick = {
                                 if (localOnly && item is SongItem) {
@@ -932,21 +915,18 @@ internal fun SearchActiveContent(
 
             val nothingYet = answer.libraryItems.isEmpty() && answer.suggestions.isEmpty() && answer.items.isEmpty() &&
                 answer.topMatches.isEmpty() && answer.recommendedSongs.isEmpty() && people.isEmpty()
-            if (nothingYet || answer.isLoading) {
-                item(key = "suggest_loading") {
-                    if (localOnly) {
-                        Box(
-                            modifier = Modifier.fillMaxWidth().height(160.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.search_offline_no_matches),
+            if (answer.isLoading || answer.sourceFailed || (nothingYet && searched.isEmpty())) {
+                item(key = "suggest_status") {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 20.dp), contentAlignment = Alignment.Center) {
+                        when {
+                            answer.isLoading -> SearchPillLoader()
+                            answer.sourceFailed && onRetry != null ->
+                                androidx.compose.material3.TextButton(onClick = onRetry) { Text(stringResource(R.string.retry)) }
+                            else -> Text(
+                                stringResource(if (localOnly) R.string.search_offline_no_matches else R.string.no_results_found),
                                 color = SearchColors.Secondary,
-                                fontSize = 13.sp,
                             )
                         }
-                    } else {
-                        SearchPillLoader()
                     }
                 }
             }
@@ -986,9 +966,11 @@ private fun RowGlyph(icon: Int, onClick: () -> Unit) {
 
 @Composable
 private fun TopMatchSongPill(
+    navController: NavController,
     song: SongItem,
     onClick: () -> Unit,
 ) {
+    val showMenu = suggestionMenu(song, navController)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -996,7 +978,7 @@ private fun TopMatchSongPill(
             .clip(com.mochyy.mochymusic.ui.theme.RoundedCornerShape(18.dp))
             .background(SearchColors.Tile)
             .searchCardBorder(18.dp)
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClickLabel = stringResource(R.string.more_options), onLongClick = showMenu)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1027,29 +1009,17 @@ private fun TopMatchSongPill(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Spacer(modifier = Modifier.width(10.dp))
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.12f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.play),
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(16.dp),
-            )
-        }
+        SuggestionMore(showMenu)
     }
 }
 
 @Composable
 private fun SuggestionResultRow(
+    navController: NavController,
     item: CatalogItem,
     onClick: () -> Unit,
 ) {
+    val showMenu = suggestionMenu(item, navController)
     val albumLabel = stringResource(R.string.item_kind_album)
     val artistLabel = stringResource(R.string.item_kind_artist)
     val playlistLabel = stringResource(R.string.item_kind_playlist)
@@ -1065,7 +1035,7 @@ private fun SuggestionResultRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClickLabel = stringResource(R.string.more_options), onLongClick = showMenu)
             .padding(horizontal = SearchHorizontalPadding, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1094,6 +1064,78 @@ private fun SuggestionResultRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+        SuggestionMore(showMenu)
+    }
+}
+
+@Composable
+private fun SuggestionMore(open: () -> Unit) {
+    androidx.compose.material3.IconButton(onClick = open, modifier = Modifier.size(48.dp)) {
+        Icon(
+            painter = painterResource(R.drawable.more_vert),
+            contentDescription = stringResource(R.string.more_options),
+            tint = SearchColors.Secondary,
+        )
+    }
+}
+
+@Composable
+private fun suggestionMenu(item: CatalogItem, navController: NavController): () -> Unit {
+    val menu = LocalMenuState.current
+    val database = LocalDatabase.current
+    val scope = rememberCoroutineScope()
+    return {
+        scope.launch {
+            val saved = if (item is SongItem) database.getSongsByIds(listOf(item.id)).firstOrNull() else null
+            menu.show {
+                when (item) {
+                    is SongItem -> if (saved != null) {
+                        SongMenu(originalSong = saved, navController = navController, onDismiss = menu::dismiss)
+                    } else {
+                        YouTubeSongMenu(song = item, navController = navController, onDismiss = menu::dismiss)
+                    }
+                    is AlbumItem -> YouTubeAlbumMenu(
+                        albumItem = item, navController = navController, onDismiss = menu::dismiss,
+                    )
+                    is ArtistItem -> YouTubeArtistMenu(artist = item, onDismiss = menu::dismiss)
+                    is PlaylistItem -> YouTubePlaylistMenu(
+                        playlist = item, coroutineScope = scope, onDismiss = menu::dismiss,
+                        onImportedPlaylist = { navController.navigate("local_playlist/$it") },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TextSuggestion(text: String, submit: (String) -> Unit, fill: (String) -> Unit) {
+    var expanded by remember(text) { mutableStateOf(false) }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = SearchHorizontalPadding, vertical = 4.dp)
+            .clip(com.mochyy.mochymusic.ui.theme.RoundedCornerShape(18.dp))
+            .background(SearchColors.Tile)
+            .combinedClickable(onClick = { submit(text) }, onLongClickLabel = stringResource(R.string.more_options), onLongClick = { expanded = true })
+            .padding(start = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, modifier = Modifier.weight(1f), color = SearchColors.Primary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        androidx.compose.material3.IconButton(onClick = { fill(text) }) {
+            Icon(painterResource(R.drawable.arrow_top_left), stringResource(R.string.edit), tint = SearchColors.Secondary)
+        }
+        Box {
+            SuggestionMore { expanded = true }
+            androidx.compose.material3.DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(stringResource(R.string.search)) },
+                    onClick = { expanded = false; submit(text) },
+                )
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(stringResource(R.string.edit)) },
+                    onClick = { expanded = false; fill(text) },
+                )
+            }
         }
     }
 }
