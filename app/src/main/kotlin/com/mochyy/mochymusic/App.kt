@@ -129,12 +129,6 @@ class App : Application(), SingletonImageLoader.Factory {
 
         PreferencesCache.start(this, applicationScope)
         applicationScope.launch(Dispatchers.IO) {
-            dataStore.edit { prefs ->
-                prefs.asMap().keys.filter { it.name.startsWith("discord", ignoreCase = true) }
-                    .forEach { prefs.remove(it) }
-            }
-        }
-        applicationScope.launch(Dispatchers.IO) {
             var previous: Boolean? = null
             dataStore.data.map { it[com.mochyy.mochymusic.constants.LastWaveOptInKey] != false }
                 .distinctUntilChanged().collect { enabled ->

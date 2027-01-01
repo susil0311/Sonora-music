@@ -361,6 +361,10 @@ class MusicService :
     @Inject
     lateinit var scrobbler: Scrobbler
 
+    /** the Discord status; it does nothing until the user signs in on the Discord page */
+    @Inject
+    lateinit var discordPresence: com.mochyy.mochymusic.discord.DiscordPresence
+
     /** source modules (Apple Music): asked for a stream before YouTube */
     @Inject
     lateinit var sourceModules: com.mochyy.mochymusic.modules.SourceModules
@@ -1057,8 +1061,11 @@ class MusicService :
 
     private val appLifecycleObserver = androidx.lifecycle.LifecycleEventObserver { _, _ ->
         val visible = androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
+        val cameBack = visible && !appInForegroundFlow.value
         appInForegroundFlow.value = visible
         updateFinePositionWake()
+        // the discord preview in settings skipped updates while hidden, so catch it up on the way back
+        if (cameBack) publishPresence()
     }
 
     private val screenStateReceiver = object : android.content.BroadcastReceiver() {
@@ -1139,6 +1146,8 @@ class MusicService :
         upgradedStreams.keys.retainAll(keepIds)
         upgradeMissedAt.keys.retainAll(keepIds)
         currentMediaIdRetryCount.keys.retainAll(keepIds)
+        if (artistPhotos.size > 64) artistPhotos.clear()
+        if (artistPhotoAsked.size > 128) artistPhotoAsked.clear()
         if (usedInfiniteSeeds.size > 64) usedInfiniteSeeds.clear()
         if (failedInfiniteSeeds.size > 64) failedInfiniteSeeds.clear()
         streamFacts.update { all -> all.filterKeys { it in keepIds } }
@@ -1345,6 +1354,7 @@ class MusicService :
                 val applied = com.mochyy.mochymusic.songedit.SongEdits.applyTo(raw)
                 if (currentMediaMetadata.value != applied) {
                     currentMediaMetadata.value = applied
+                    publishPresence()
                 }
             }
         }
@@ -1356,6 +1366,8 @@ class MusicService :
                     triggerRetry()
                 }
 
+                // a status that didn't go through while offline goes now, not at the next song
+                if (isConnected) discordPresence.nudge()
             }
         }
 
@@ -1586,6 +1598,11 @@ class MusicService :
              secondaryPlayer?.setOffloadEnabled(useOffload)
         }
 
+        // the artist picture and codec turn up a moment after the song starts, so discord waits for them
+        currentSong.collect(scope) { publishPresence() }
+        streamFacts.map { facts -> player.currentMediaItem?.mediaId?.let { facts[it] } }
+            .distinctUntilChanged()
+            .collect(scope) { publishPresence() }
 
         dataStore.data
             .map { prefs ->
@@ -3886,6 +3903,16 @@ class MusicService :
             updateFinePositionWake()
         }
 
+        if (events.containsAny(
+                Player.EVENT_MEDIA_ITEM_TRANSITION,
+                Player.EVENT_PLAY_WHEN_READY_CHANGED,
+                Player.EVENT_PLAYBACK_STATE_CHANGED,
+                Player.EVENT_POSITION_DISCONTINUITY,
+            )
+        ) {
+            publishPresence()
+        }
+
         if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED)) {
             scrobbleTimer.onPlayingChanged(player.isPlaying, player.currentMetadata, player.duration)
             playReporter.onPlayingChanged(player.isPlaying, player.currentMetadata, player.duration)
@@ -4019,6 +4046,8 @@ class MusicService :
     override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
         super.onPlaybackParametersChanged(playbackParameters)
         if (!crossmixDirector.isTransitioning) scheduleCrossfade()
+        // a faster song ends sooner: Discord's bar has to know
+        publishPresence()
     }
 
     private fun getHttpResponseCode(error: PlaybackException): Int? {
@@ -4510,6 +4539,59 @@ class MusicService :
         } finally {
             isSilenceSkipping = false
         }
+    }
+
+    // artists the library has no picture for come from youtube once, so the artist artwork is not the song cover again
+    private val artistPhotos = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val artistPhotoAsked = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    private fun artistPhotoFor(artists: List<com.mochyy.mochymusic.db.entities.ArtistEntity>?): String? {
+        val artist = artists?.firstOrNull { it.isYouTubeArtist } ?: return null
+        artistPhotos[artist.id]?.let { return it }
+        if (artistPhotoAsked.add(artist.id)) {
+            scope.launch {
+                val url = withContext(Dispatchers.IO) { CatalogBackend.artist(artist.id).getOrNull()?.artist?.thumbnail } ?: return@launch
+                artistPhotos[artist.id] = url
+                publishPresence()
+            }
+        }
+        return null
+    }
+
+    /** Tells the Discord status what's playing; it ignores this when Discord isn't signed in or is off. */
+    private fun publishPresence() {
+        val presenceActive = discordPresence.isActive
+        // skip presence work in the background when discord is off, while keeping the foreground preview current
+        if (!presenceActive && !appInForegroundFlow.value) return
+        val rawMetadata = player.currentMetadata
+        val state = player.playbackState
+        if (rawMetadata == null || state == Player.STATE_IDLE || state == Player.STATE_ENDED) {
+            discordPresence.update(null)
+            return
+        }
+        val metadata = com.mochyy.mochymusic.songedit.SongEdits.applyTo(rawMetadata)
+        // the library's record lags a moment behind a song change; use it only once it's this song
+        val song = currentSong.value?.takeIf { it.id == metadata.id }
+        val facts = streamFacts.value[metadata.id]
+        discordPresence.update(
+            com.mochyy.mochymusic.discord.NowPlaying(
+                mediaId = metadata.id,
+                title = metadata.title,
+                artist = metadata.artists.joinToString { it.name },
+                album = metadata.album?.title?.takeIf { it.isNotBlank() } ?: song?.song?.albumName?.takeIf { it.isNotBlank() },
+                artworkUrl = metadata.thumbnailUrl,
+                artistArtworkUrl = song?.artists?.firstNotNullOfOrNull { it.thumbnailUrl }
+                    ?: if (presenceActive) artistPhotoFor(song?.artists) else null,
+                durationMs = player.duration.takeIf { it > 0 } ?: (metadata.duration * 1000L),
+                positionMs = player.currentPosition,
+                readAtMs = System.currentTimeMillis(),
+                speed = player.playbackParameters.speed,
+                // buffering with play pressed still counts as playing, so the status doesn't flicker
+                isPlaying = player.playWhenReady,
+                quality = facts?.describe(song?.format?.takeIf { !facts.fromModule }),
+                isYouTube = song?.song?.isLocal != true && metadata.localUri == null,
+            ),
+        )
     }
 
     // true when the cache has every byte asked for, so a finished download plays offline instead of going online
@@ -5365,6 +5447,7 @@ class MusicService :
         if (dataStore.get(PersistentQueueKey, true)) {
             saveQueueToDisk(onlyChanges = false, surviveCancel = true)
         }
+        discordPresence.update(null)
         // sends the last stretch of the song that was playing while the player can still say where it stopped
         playReporter.onSongStop()
         connectivityObserver.unregister()

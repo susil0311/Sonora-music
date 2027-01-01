@@ -76,7 +76,7 @@ data class PresenceButton(val text: String, val target: PresenceButtonTarget)
 
 // everything the user set on the discord page, text can use the placeholders in the presence text and an empty one leaves that line off
 data class PresenceSettings(
-    val enabled: Boolean = true,
+    val enabled: Boolean = false,
     val kind: PresenceKind = PresenceKind.LISTENING,
     val refreshSeconds: Int = DefaultRefreshSeconds,
     val name: String = "{artist} on {app}",
