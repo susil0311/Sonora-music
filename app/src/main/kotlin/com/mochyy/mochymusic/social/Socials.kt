@@ -1,14 +1,10 @@
-// signing in to the configured Sonora server with the discord login mochy already has, and everything the social pages ask of it
 
 package com.mochyy.mochymusic.social
 
 import android.content.Context
-import android.net.Uri
 import androidx.core.content.edit
 import com.mochyy.mochymusic.constants.ProfilePicUriKey
 import com.mochyy.mochymusic.db.MusicDatabase
-import com.mochyy.mochymusic.discord.DiscordAuth
-import com.mochyy.mochymusic.discord.DiscordLogin
 import com.mochyy.mochymusic.modules.security.SecretGuard
 import com.mochyy.mochymusic.ui.screens.profile.ProfileStore
 import com.mochyy.mochymusic.utils.SecretVault
@@ -42,22 +38,19 @@ import javax.inject.Singleton
 sealed interface SocialAccount {
     data object SignedOut : SocialAccount
 
-    /** discord's page is open, or the configured Sonora server is checking the login */
     data object Connecting : SocialAccount
 
-    /** [member] is whether they're in mochy's bar, which rooms on the configured Sonora server need */
     data class SignedIn(val me: SocialProfile, val member: Boolean, val memberScope: Boolean) : SocialAccount
 
     data class Failed(val problem: SocialProblem) : SocialAccount
 }
 
-enum class SocialProblem { Offline, Discord, Server, Unofficial }
+enum class SocialProblem { Offline, InvalidCode, Server, Unofficial }
 
 @Singleton
 class Socials @Inject constructor(
     @ApplicationContext private val context: Context,
     private val api: SocialApi,
-    private val discord: DiscordAuth,
     private val database: MusicDatabase,
 ) {
     private val prefs = context.getSharedPreferences(PrefsName + "_" + com.mochyy.mochymusic.BuildConfig.SONORA_SERVER_HOST, Context.MODE_PRIVATE)
@@ -68,29 +61,9 @@ class Socials @Inject constructor(
 
     val account: StateFlow<SocialAccount> = _account.asStateFlow()
     val session: String? get() = _session.value
-    val hasDiscord: Flow<Boolean> = discord.signedIn
-
-    // set while discord's page is open for the socials page, so finishing there carries straight on to the configured Sonora server
-    @Volatile private var connectAfterDiscord = false
     @Volatile private var lastMeRefreshAt = 0L
 
     init {
-        scope.launch {
-            discord.completed.collect {
-                if (connectAfterDiscord) {
-                    connectAfterDiscord = false
-                    connect()
-                }
-            }
-        }
-        scope.launch {
-            discord.login.collect { login ->
-                if (login is DiscordLogin.Failed && connectAfterDiscord) {
-                    connectAfterDiscord = false
-                    _account.value = SocialAccount.Failed(SocialProblem.Discord)
-                }
-            }
-        }
         // Keep simulated fork testing reversible: lock all social state when enabled without deleting the real session, and restore immediately when turned back off.
         scope.launch {
             context.dataStore.data
@@ -108,52 +81,14 @@ class Socials @Inject constructor(
         }
     }
 
-    /** Discord's sign-in page, for when there's no discord login yet or it's from before mochy asked about server membership. */
-    suspend fun discordLoginUri(): Uri {
-        connectAfterDiscord = true
+    suspend fun signIn(code: String, name: String?) {
+        if (!SocialServer.enabled || _account.value is SocialAccount.Connecting) return
         _account.value = SocialAccount.Connecting
-        return discord.loginUri()
-    }
-
-    /** discord's code pasted from the page its sign-in ends on; null once connected, otherwise what went wrong */
-    suspend fun pasteDiscordCode(code: String): String? {
-        if (!discord.finishWithCode(code)) return context.getString(com.mochyy.mochymusic.R.string.paste_token_start_first)
-        (discord.login.value as? DiscordLogin.Failed)?.let { return it.message }
-        connect()
-        return null
-    }
-
-    /** Back from the browser without finishing; the page goes back to its button. */
-    fun cancelDiscordWait() {
-        if (!connectAfterDiscord || discord.login.value == DiscordLogin.Finishing) return
-        connectAfterDiscord = false
-        discord.cancelWaiting()
-        if (_account.value == SocialAccount.Connecting) _account.value = cachedAccount()
-    }
-
-    /** Signs in to the configured Sonora server with the discord login; false when there isn't a discord login to use yet. */
-    suspend fun connect(): Boolean {
-        if (!SocialServer.enabled) {
-            _account.value = SocialAccount.Failed(SocialProblem.Unofficial)
-            return true
-        }
-        val token = discord.accessToken() ?: return false
-        _account.value = SocialAccount.Connecting
-        var reply = api.signIn(token, session)
-        // discord turned the token down, so renew it once and try again
-        if (reply is SocialReply.Refused && reply.code == "discord_signed_out") {
-            val fresh = discord.renew(token)
-            if (fresh == null) {
-                _account.value = cachedAccount()
-                return false
-            }
-            reply = api.signIn(fresh, session)
-        }
+        val reply = api.signIn(code, name)
         when (reply) {
             is SocialReply.Ok -> {
                 reply.value.session?.let(::saveSession)
                 val me = reply.value.me
-                if (me.settings?.hideAvatar != true) syncAppAvatarFromDiscord(me.avatar)
                 lastMeRefreshAt = System.currentTimeMillis()
                 remember(me, reply.value.member, reply.value.memberScope)
                 scope.launch { pushListeningTime(force = true) }
@@ -161,13 +96,12 @@ class Socials @Inject constructor(
             is SocialReply.Refused -> _account.value = SocialAccount.Failed(
                 when {
                     reply.code == OfficialApp.UnofficialCode -> SocialProblem.Unofficial
-                    reply.status in 401..403 -> SocialProblem.Discord
+                    reply.code == "invalid_code" -> SocialProblem.InvalidCode
                     else -> SocialProblem.Server
                 },
             )
             SocialReply.Offline -> _account.value = SocialAccount.Failed(SocialProblem.Offline)
         }
-        return true
     }
 
     // refreshes your own profile with a short cooldown so reopening the screen doesn't repeat d1 queries
@@ -184,7 +118,6 @@ class Socials @Inject constructor(
                 lastMeRefreshAt = now
                 val signedIn = _account.value as? SocialAccount.SignedIn
                 remember(reply.value, signedIn?.member ?: false, signedIn?.memberScope ?: true)
-                syncAppAvatarFromDiscord(reply.value.avatar)
             }
             is SocialReply.Refused -> when {
                 reply.code == OfficialApp.UnofficialCode -> {
@@ -210,7 +143,6 @@ class Socials @Inject constructor(
         return reply
     }
 
-    /** Signs out of the configured Sonora server only; the discord login and its status stay as they are. */
     suspend fun signOut() {
         session?.let { api.signOut(it) }
         forgetSession()
@@ -327,29 +259,10 @@ class Socials @Inject constructor(
         }
     }
 
-    // a local file override hides the public discord avatar; a synced discord url shows it publicly
     suspend fun syncAvatarChoice() {
         val me = (_account.value as? SocialAccount.SignedIn)?.me ?: return
         val hasLocal = ProfileStore.isLocalPhoto(context.dataStore.data.first()[ProfilePicUriKey])
         if (me.settings != null && me.settings.hideAvatar != hasLocal) edit(buildJsonObject { put("hideAvatar", hasLocal) })
-    }
-
-    // restores the discord picture publicly and across the app after removing a local picture override
-    suspend fun restoreDiscordAvatar() {
-        val reply = edit(buildJsonObject { put("hideAvatar", false) })
-        val avatar = (reply as? SocialReply.Ok)?.value?.avatar
-            ?: (_account.value as? SocialAccount.SignedIn)?.me?.avatar
-            ?: discord.profile.first()?.avatarUrl
-        if (!avatar.isNullOrBlank()) ProfileStore.setRemotePhoto(context, avatar)
-    }
-
-    // keeps the app-wide picture in sync with discord whenever the user has not chosen a local override
-    private suspend fun syncAppAvatarFromDiscord(discordAvatar: String?) {
-        if (discordAvatar.isNullOrBlank()) return
-        val current = context.dataStore.data.first()[ProfilePicUriKey]
-        if (!ProfileStore.isLocalPhoto(current) && current != discordAvatar) {
-            ProfileStore.setRemotePhoto(context, discordAvatar)
-        }
     }
 
     private fun remember(me: SocialProfile, member: Boolean, memberScope: Boolean) {

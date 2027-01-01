@@ -215,7 +215,7 @@ private fun EditSocialProfileBody(
                 val removeLocal: () -> Unit = {
                     scope.launch {
                         ProfileStore.removePhoto(context)
-                        socials.restoreDiscordAvatar()
+                        socials.syncAvatarChoice()
                     }
                 }
 
@@ -386,7 +386,7 @@ private fun NameField(name: String, onChange: (String) -> Unit, onDone: () -> Un
 
 // clean filled avatar picker circle with no outline and no multi-line caption
 @Composable
-private fun AvatarRow(localPhoto: String?, discordAvatar: String?, onPick: () -> Unit, onRemoveLocal: () -> Unit) {
+private fun AvatarRow(localPhoto: String?, remoteAvatar: String?, onPick: () -> Unit, onRemoveLocal: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Box(
             contentAlignment = Alignment.Center,
@@ -396,7 +396,7 @@ private fun AvatarRow(localPhoto: String?, discordAvatar: String?, onPick: () ->
                 .background(Color(0xFF28282B))
                 .clickable(onClick = onPick),
         ) {
-            val preview = localPhoto?.let(ProfileStore::toCoilModel) ?: discordAvatar
+            val preview = localPhoto?.let(ProfileStore::toCoilModel) ?: remoteAvatar
             if (preview != null) {
                 AsyncImage(preview, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 Box(

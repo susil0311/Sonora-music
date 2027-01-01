@@ -54,8 +54,11 @@ class SocialApi @Inject constructor(@ApplicationContext private val context: Con
         explicitNulls = false
     }
 
-    suspend fun signIn(accessToken: String, session: String?): SocialReply<SignInReply> =
-        call("POST", "/auth/discord", session, buildJsonObject { put("accessToken", accessToken) }).map { json.decodeFromString<SignInReply>(it) }
+    suspend fun signIn(code: String, name: String?): SocialReply<SignInReply> =
+        call("POST", if (name == null) "/auth/recover" else "/auth/create", null, buildJsonObject {
+            put("code", code)
+            if (name != null) put("name", name)
+        }).map { json.decodeFromString<SignInReply>(it) }
 
     suspend fun signOut(session: String): SocialReply<Unit> = call("POST", "/auth/logout", session).map { }
 

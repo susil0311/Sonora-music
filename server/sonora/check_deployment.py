@@ -25,7 +25,7 @@ async def check(origin, socials=False, app_id=None):
         if socials and not health.get("socialsConfigured"):
             raise ValueError("Social sign-in is unconfigured")
         if socials:
-            print("Discord client ID configured. Live login remains untested.")
+            print("Profile service enabled. Recovery remains untested.")
         if app_id:
             links = await read("/.well-known/assetlinks.json")
             if not any(item.get("target", {}).get("package_name") == app_id and

@@ -27,7 +27,6 @@ import com.mochyy.mochymusic.ui.component.SubSettingsScaffold
 import com.mochyy.mochymusic.ui.screens.settings.importsync.YouTubeSyncRoute
 import com.mochyy.mochymusic.ui.screens.settings.importsync.rememberYouTubeSignedIn
 import com.mochyy.mochymusic.ui.screens.settings.integrations.backup.BackupRoute
-import com.mochyy.mochymusic.ui.screens.settings.integrations.discord.DiscordRoute
 import com.mochyy.mochymusic.utils.rememberPreference
 import com.mochyy.mochymusic.viewmodels.ModulesViewModel
 
@@ -80,12 +79,6 @@ fun IntegrationsScreen(navController: NavController, modules: ModulesViewModel =
                     onClick = { navController.navigate(appManagerRoute(Slot.Accounts)) },
                 )
             }
-            if (com.mochyy.mochymusic.BuildConfig.DISCORD_CLIENT_ID.isNotBlank()) IntegrationRow(
-                name = "Discord",
-                description = stringResource(R.string.integration_discord_desc),
-                icon = R.drawable.integration_discord,
-                onClick = { navController.navigate(DiscordRoute) },
-            )
             if (com.mochyy.mochymusic.BuildConfig.LASTFM_API_KEY.isNotBlank() &&
                 com.mochyy.mochymusic.BuildConfig.LASTFM_SECRET.isNotBlank()) IntegrationRow(
                 name = ScrobbleSite.LASTFM.label,

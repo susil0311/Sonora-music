@@ -81,7 +81,6 @@ data class SignInReply(
     /** null when the session the app sent is still good and was only refreshed */
     val session: String? = null,
     val member: Boolean = false,
-    /** false for a discord login from before mochy asked to see server membership */
     val memberScope: Boolean = false,
     val me: SocialProfile,
 )
@@ -108,5 +107,5 @@ object SocialServer {
     const val Base = "/l2g"
     private val host = com.mochyy.mochymusic.BuildConfig.SONORA_SERVER_HOST
     val origin = if (host.isBlank()) "" else "https://$host"
-    val enabled = origin.isNotEmpty() && com.mochyy.mochymusic.BuildConfig.DISCORD_CLIENT_ID.isNotBlank()
+    val enabled = origin.isNotEmpty()
 }

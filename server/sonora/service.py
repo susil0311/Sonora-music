@@ -70,26 +70,16 @@ def share(item):
                 subtitle=string(item.get("subtitle") or "", 500), cover=image(item.get("cover")))
 
 
-async def discord(token, client):
-    check(client and token and token.isascii() and not any(c.isspace() for c in token), 401, "discord_signed_out")
-    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as session:
-        async with session.get("https://discord.com/api/v10/oauth2/@me",
-                               headers={"Authorization": "Bearer " + token}, allow_redirects=False) as response:
-            check(response.status == 200, 401, "discord_signed_out")
-            auth = await response.json()
-            check(auth["application"]["id"] == client and "identify" in auth["scopes"], 403, "wrong_client")
-            user = auth["user"]
-            return user
-
-
 class Community:
-    def __init__(self, origin, filename, client, verify):
-        self.origin, self.client, self.verify = origin, client, verify
+    def __init__(self, origin, filename):
+        self.origin = origin
         self.db = sqlite3.connect(filename)
         self.db.executescript("""
           PRAGMA journal_mode=WAL;
           CREATE TABLE IF NOT EXISTS profiles(id TEXT PRIMARY KEY, handle TEXT UNIQUE, data TEXT);
           CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, uid TEXT, expires INTEGER);
+          CREATE TABLE IF NOT EXISTS recovery(code TEXT PRIMARY KEY, uid TEXT UNIQUE);
+          DELETE FROM sessions WHERE uid NOT IN (SELECT uid FROM recovery);
           CREATE TABLE IF NOT EXISTS follows(src TEXT, dst TEXT, PRIMARY KEY(src,dst));
           CREATE TABLE IF NOT EXISTS lists(id TEXT PRIMARY KEY, data TEXT);
           CREATE TABLE IF NOT EXISTS invites(token TEXT PRIMARY KEY, list_id TEXT, expires INTEGER);
@@ -129,20 +119,25 @@ class Community:
             result["settings"] = p["settings"]
         return result
 
-    async def signin(self, body):
-        user = await self.verify(string(body["accessToken"], 4096), self.client)
-        uid = digest("discord:" + str(user["id"]))[:24]
+    def signin(self, body, creating):
+        code = string(body["code"], 64)
+        check(re.fullmatch("[0-9a-f]{48}", code))
+        fingerprint = digest(code)
         with self.db:
-            if not self.one("SELECT 1 FROM profiles WHERE id=?", uid):
-                handle = re.sub("[^a-z0-9_]", "", user["username"].lower())[:18] or "listener"
+            uid = self.one("SELECT uid FROM recovery WHERE code=?", fingerprint)
+            if creating:
+                check(not uid, 409)
+                name = string(body["name"], 32).strip()
+                check(name)
+                uid = secrets.token_hex(12)
+                handle = re.sub("[^a-z0-9_]", "", name.lower())[:18] or "listener"
                 if self.one("SELECT 1 FROM profiles WHERE handle=?", handle):
                     handle += "_" + uid[:8]
                 check(not self.one("SELECT 1 FROM profiles WHERE handle=?", handle), 409)
-                avatar = None
-                if user.get("avatar"):
-                    avatar = f"https://cdn.discordapp.com/avatars/{user['id']}/{user['avatar']}.png"
-                self.save(dict(id=uid, handle=handle, name=user.get("global_name") or user["username"],
-                               avatar=avatar, settings=dict(private=True, showTime=False, hideAvatar=False), items=[]))
+                self.save(dict(id=uid, handle=handle, name=name, avatar=None,
+                               settings=dict(private=True, showTime=False, hideAvatar=False), items=[]))
+                self.db.execute("INSERT INTO recovery VALUES(?,?)", (fingerprint, uid))
+            check(uid, 401, "invalid_code")
             session = key(32)
             self.db.execute("DELETE FROM sessions WHERE expires<=?", (now(),))
             self.db.execute("INSERT INTO sessions VALUES(?,?,?)", (digest(session), uid, now()+2592000000))
@@ -153,8 +148,8 @@ class Community:
         route = request.match_info["route"].strip("/")
         body = json.loads(await request.read() or b"{}")
         check(isinstance(body, dict))
-        if route == "auth/discord" and method == "POST":
-            return web.json_response(await self.signin(body))
+        if route in ("auth/create", "auth/recover") and method == "POST":
+            return web.json_response(self.signin(body, route == "auth/create"))
         auth = request.headers.get("Authorization", "")
         token = digest(auth.removeprefix("Bearer "))
         uid = self.one("SELECT uid FROM sessions WHERE token=? AND expires>?", token, now()) if auth.startswith("Bearer ") else None
@@ -186,6 +181,7 @@ class Community:
                 elif role:
                     self.store(p)
             sql("DELETE FROM follows WHERE src=? OR dst=?", (uid, uid))
+            sql("DELETE FROM recovery WHERE uid=?", (uid,))
             sql("DELETE FROM sessions WHERE uid=?", (uid,))
             sql("DELETE FROM profiles WHERE id=?", (uid,))
             return {}
@@ -365,10 +361,10 @@ async def errors(request, handler):
     return web.json_response(dict(error=code), status=status)
 
 
-def create(origin, filename, client="", password="", verify=discord):
+def create(origin, filename, password=""):
     check(re.fullmatch(r"https://[a-zA-Z0-9.-]+", origin))
     app = web.Application(middlewares=[errors], client_max_size=4*1024*1024)
-    service = Community(origin, filename, client, verify)
+    service = Community(origin, filename)
     async def cleanup(app):
         service.db.close()
     app.on_cleanup.append(cleanup)
@@ -377,13 +373,13 @@ def create(origin, filename, client="", password="", verify=discord):
             return track(raw)
         except Failure as exc:
             raise ValueError("bad_track") from exc
-    rooms.install(app, origin, password, room_track, bool(client))
+    rooms.install(app, origin, password, room_track, True)
     app.router.add_route("*", "/l2g/{route:.*}", service.api)
 
     async def links(req):
         return web.Response(text="Open this link in Sonora to see the profile or playlist.")
     async def policy(req):
-        return web.Response(text="Sonora uses Discord to verify identity. This host stores your profile, follows, "
+        return web.Response(text="Keep your private profile code safe. The server stores its hash. This host stores your profile, follows, "
             "shared playlist metadata and opt-in listening totals. Disabling time sharing removes stored totals. Profiles start private. Room state is temporary. "
             "Deleting your social profile removes owned playlists and follows. Contributions to other playlists remain.")
     async def assets(req):
@@ -400,12 +396,8 @@ def create(origin, filename, client="", password="", verify=discord):
 
 if __name__ == "__main__":
     os.umask(0o077)
-    if os.getenv("DISCORD_CLIENT_ID") and not os.environ["DISCORD_CLIENT_ID"].isascii():
-        raise SystemExit("Expected a numeric Discord application ID")
-    if os.getenv("DISCORD_CLIENT_ID") and not os.environ["DISCORD_CLIENT_ID"].isdigit():
-        raise SystemExit("Expected a numeric Discord application ID")
     if len(os.environ.get("ROOM_PASSWORD", "").strip()) < 12:
         raise SystemExit("Set a private ROOM_PASSWORD of at least 12 characters.")
     web.run_app(create(os.environ["PUBLIC_ORIGIN"], os.getenv("DB_FILE", "sonora.db"),
-                       os.getenv("DISCORD_CLIENT_ID", ""), os.environ["ROOM_PASSWORD"]),
+                       os.environ["ROOM_PASSWORD"]),
                 host=os.getenv("BIND", "127.0.0.1"), port=int(os.getenv("PORT", "8080")), access_log=None)

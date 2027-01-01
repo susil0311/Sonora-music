@@ -1,14 +1,9 @@
-// the socials page: signed out it offers discord and listen together; signed in it's your own social profile
 
 package com.mochyy.mochymusic.ui.screens.social
 
-import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 import androidx.compose.animation.Crossfade
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,29 +15,30 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.navigation.NavController
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.SimulateForkKey
@@ -56,15 +52,11 @@ import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.screens.audiolab.LabBackButton
 import com.mochyy.mochymusic.ui.screens.profile.ProfileMorphState
 import com.mochyy.mochymusic.ui.screens.profile.reveal
-import com.mochyy.mochymusic.ui.screens.together.TogetherColors
 import com.mochyy.mochymusic.ui.screens.together.showRoomSheet
-import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.utils.stableStatusBars
 import com.mochyy.mochymusic.utils.rememberPreference
 import com.mochyy.mochymusic.viewmodels.SocialsViewModel
 import dagger.hilt.android.EntryPointAccessors
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 object SocialRoutes {
     const val Socials = "socials"
@@ -131,36 +123,15 @@ private fun SocialsLanding(
 ) {
     val context = LocalContext.current
     val menuState = LocalMenuState.current
-    val scope = rememberCoroutineScope()
     val activeRoom by remember(context) {
         EntryPointAccessors.fromApplication(context.applicationContext, SocialsEntryPoint::class.java).together()
     }.room.collectAsState()
     val problem = (account as? SocialAccount.Failed)?.problem
     LaunchedEffect(problem, blocked) {
         if (problem != null && !(blocked && problem == SocialProblem.Unofficial)) {
-            TopToaster.error(context.getString(problemText(problem)))
+            TopToaster.error(if (problem == SocialProblem.InvalidCode) "Check your recovery code and server." else context.getString(problemText(problem)))
         }
     }
-    // back from the browser without an answer: give the redirect a moment to land before resetting the button
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        scope.launch {
-            delay(1_500)
-            viewModel.cancelWaiting()
-        }
-    }
-
-    fun signIn() {
-        scope.launch {
-            val uri = viewModel.signIn() ?: return@launch
-            try {
-                context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            } catch (e: ActivityNotFoundException) {
-                viewModel.cancelWaiting()
-                Toast.makeText(context, context.getString(R.string.discord_no_browser_toast), Toast.LENGTH_LONG).show()
-            }
-        }
-    }
-
     val top = WindowInsets.stableStatusBars.asPaddingValues().calculateTopPadding()
     val backAction: () -> Unit = onClose ?: { navController.navigateUp() }
     SocialPage(dots = false, transparent = morphState != null) {
@@ -169,6 +140,8 @@ private fun SocialsLanding(
                 Modifier
                     .fillMaxWidth()
                     .widthIn(max = 560.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(bottom = 100.dp)
                     .padding(start = 16.dp, end = 16.dp, top = top + 14.dp),
             ) {
                 Box(morphState?.let { Modifier.reveal(it, row = 0) } ?: Modifier) {
@@ -188,16 +161,10 @@ private fun SocialsLanding(
                 }
                 Spacer(Modifier.height(22.dp))
                 if (blocked) {
-                    SocialText("Online profiles require a configured Sonora server and Discord login. Local rooms are available below.", 15.sp)
+                    SocialText("Online profiles need a configured Sonora server. Rooms work without a profile.", 15.sp)
                 } else {
                     Column(morphState?.let { Modifier.reveal(it, row = 2) } ?: Modifier) {
-                        SocialText("Discord verifies your profile on " + com.mochyy.mochymusic.BuildConfig.SONORA_SERVER_HOST +
-                            ". Sign in to follow people and edit shared playlists. Rooms work without an account.",
-                            14.sp, modifier = Modifier.padding(bottom = 12.dp))
-                        DiscordCard(
-                            connecting = account is SocialAccount.Connecting,
-                            onClick = ::signIn,
-                        )
+                        ProfileAccess(account is SocialAccount.Connecting, viewModel::signIn)
                     }
                 }
                 val liveRoom = activeRoom
@@ -221,30 +188,46 @@ private fun SocialsLanding(
 }
 
 @Composable
-private fun DiscordCard(connecting: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .height(78.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFF232325))
-            .clickable(enabled = !connecting, onClick = onClick)
-            .padding(horizontal = 26.dp),
-    ) {
-        if (connecting) {
-            CircularProgressIndicator(color = Color.White, strokeWidth = 2.5.dp, modifier = Modifier.size(28.dp))
-        } else {
-            Icon(painterResource(R.drawable.discord), contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp))
+private fun ProfileAccess(busy: Boolean, submit: (String, String?) -> Unit) {
+    var creating by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    var entered by remember { mutableStateOf("") }
+    val generated = remember {
+        val bytes = ByteArray(24)
+        java.security.SecureRandom().nextBytes(bytes)
+        bytes.joinToString("") { (it.toInt() and 255).toString(16).padStart(2, '0') }
+    }
+    SocialText("Profiles on " + com.mochyy.mochymusic.BuildConfig.SONORA_SERVER_HOST +
+        " let you follow friends and share playlists. Rooms work without a profile.", 14.sp)
+    Spacer(Modifier.height(12.dp))
+    if (creating) {
+        OutlinedTextField(name, { name = it.take(32) }, singleLine = true, enabled = !busy,
+            label = { Text("Display name") }, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(12.dp))
+        SocialText("Save this code privately before continuing. Anyone with it can access your profile. It cannot be reset.", 14.sp)
+        SelectionContainer {
+            Text(generated, modifier = Modifier.padding(vertical = 12.dp),
+                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
         }
-        SocialText(stringResource(if (connecting) R.string.socials_connecting else R.string.socials_login_discord), 15.sp)
+    } else {
+        OutlinedTextField(entered, { entered = it.trim().lowercase() }, singleLine = true, enabled = !busy,
+            visualTransformation = PasswordVisualTransformation(), label = { Text("Private recovery code") },
+            modifier = Modifier.fillMaxWidth())
+    }
+    Button(
+        enabled = !busy && (if (creating) name.isNotBlank() else entered.matches(Regex("[0-9a-f]{48}"))),
+        onClick = { if (creating) submit(generated, name.trim()) else submit(entered, null) },
+    ) {
+        Text(if (busy) "Connecting…" else if (creating) "I saved my code • Create profile" else "Sign in")
+    }
+    TextButton(enabled = !busy, onClick = { creating = !creating }) {
+        Text(if (creating) "Use an existing code" else "Create a new profile")
     }
 }
 
 internal fun problemText(problem: SocialProblem): Int = when (problem) {
     SocialProblem.Offline -> R.string.socials_offline
-    SocialProblem.Discord -> R.string.socials_discord_failed
+    SocialProblem.InvalidCode -> R.string.socials_server_failed
     SocialProblem.Server -> R.string.socials_server_failed
     SocialProblem.Unofficial -> R.string.socials_unofficial
 }

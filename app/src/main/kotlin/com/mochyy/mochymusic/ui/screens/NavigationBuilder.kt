@@ -708,9 +708,6 @@ fun NavGraphBuilder.navigationBuilder(
         )
     }
 
-    composable(com.mochyy.mochymusic.ui.screens.settings.integrations.discord.DiscordRoute) {
-        com.mochyy.mochymusic.ui.screens.settings.integrations.discord.DiscordScreen(navController = navController)
-    }
 
     composable(com.mochyy.mochymusic.ui.screens.social.SocialRoutes.Socials) {
         val menuState = LocalMenuState.current
