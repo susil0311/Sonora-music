@@ -709,7 +709,7 @@ private fun sonoraItems(): List<SettingsItem> {
     val (theme, selectTheme) = rememberEnumPreference(SonoraThemeKey, SonoraTheme.DEFAULT)
     val sheet = LocalZoomOutOverlayState.current
     val themeTitle = stringResource(R.string.sonora_theme)
-    val (fullWidth) = rememberPreference(com.mochyy.mochymusic.constants.SonoraFullBleedKey, defaultValue = false)
+    val (fullWidth) = rememberPreference(com.mochyy.mochymusic.constants.SonoraFullBleedKey, defaultValue = true)
     return listOf(
         SettingsItem(
             title = { Text(themeTitle) },
@@ -721,7 +721,7 @@ private fun sonoraItems(): List<SettingsItem> {
             iconShape = CircleShape,
             onClick = { sheet.showSonoraThemeSheet(theme, selectTheme) },
         ),
-        sonoraToggle(com.mochyy.mochymusic.constants.SonoraFullBleedKey, false, R.string.sonora_fullbleed, "SonoraFullBleedKey"),
+        sonoraToggle(com.mochyy.mochymusic.constants.SonoraFullBleedKey, true, R.string.sonora_fullbleed, "SonoraFullBleedKey"),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraPortraitKey, false, R.string.sonora_portrait, "SonoraPortraitKey", parent = fullWidth),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraDisableBlendKey, false, R.string.sonora_disable_blend_effects, "Disable blend effects"),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraReduceBlurKey, false, R.string.sonora_reduceblur, "SonoraReduceBlurKey"),
@@ -733,9 +733,9 @@ private fun sonoraItems(): List<SettingsItem> {
 private fun sonoraControls(): List<SettingsItem> =
     listOf(
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraOriginKey, true, R.string.sonora_origin, "SonoraOriginKey"),
+        sonoraToggle(com.mochyy.mochymusic.constants.SonoraHandleKey, true, R.string.sonora_handle, "SonoraHandleKey"),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraTogetherKey, true, R.string.sonora_together, "SonoraTogether"),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraVolumeKey, true, R.string.sonora_volume, "SonoraVolumeKey"),
-        sonoraToggle(com.mochyy.mochymusic.constants.SonoraHandleKey, true, R.string.sonora_handle, "SonoraHandleKey"),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraDeviceKey, true, R.string.sonora_device, "SonoraDeviceKey"),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraHistoryKey, false, R.string.sonora_history, "SonoraQueueHistory"),
     )
@@ -765,7 +765,7 @@ private val sonoraOnlyRows = setOf(
 internal fun hiddenSettings(): Set<String> {
     val (style) = rememberEnumPreference(com.mochyy.mochymusic.constants.PlayerStyleKey, com.mochyy.mochymusic.constants.PlayerStyle.FLAGSHIP)
     val sonora = !com.mochyy.mochymusic.ui.utils.isTvLayout() && style == com.mochyy.mochymusic.constants.PlayerStyle.SONORA
-    val (fullWidth) = rememberPreference(com.mochyy.mochymusic.constants.SonoraFullBleedKey, false)
+    val (fullWidth) = rememberPreference(com.mochyy.mochymusic.constants.SonoraFullBleedKey, true)
     val (lyrics) = rememberPreference(com.mochyy.mochymusic.constants.SonoraLyricsKey, true)
     val (motion) = rememberPreference(com.mochyy.mochymusic.constants.SonoraMotionKey, true)
     val (elementBlur) = rememberPreference(com.mochyy.mochymusic.constants.ElementBlurKey, true)

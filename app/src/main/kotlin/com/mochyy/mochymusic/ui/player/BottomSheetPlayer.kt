@@ -408,7 +408,7 @@ private fun PlayerSheet(
         transition.instant = instantPages
         transition.sonora = sonoraLayout
     }
-    val (sonoraFullBleed) = rememberPreference(com.mochyy.mochymusic.constants.SonoraFullBleedKey, defaultValue = false)
+    val (sonoraFullBleed) = rememberPreference(com.mochyy.mochymusic.constants.SonoraFullBleedKey, defaultValue = true)
     val (sonoraPreview) = rememberPreference(com.mochyy.mochymusic.constants.SonoraPreviewKey, defaultValue = true)
     val (sonoraVolume) = rememberPreference(com.mochyy.mochymusic.constants.SonoraVolumeKey, defaultValue = true)
     val (sonoraHandle) = rememberPreference(com.mochyy.mochymusic.constants.SonoraHandleKey, defaultValue = true)
