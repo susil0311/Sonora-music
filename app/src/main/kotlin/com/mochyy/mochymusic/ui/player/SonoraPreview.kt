@@ -58,8 +58,8 @@ internal fun SonoraPreview(
         com.mochyy.mochymusic.constants.SonoraMotionKey, defaultValue = true,
     )
     val animate = motion && com.mochyy.mochymusic.ui.utils.AppMotion.enabled
-    val current by remember(lines, clock) {
-        derivedStateOf(structuralEqualityPolicy()) { sonoraSungIndex(lines, clock()) }
+    val current by remember(lines, clock, lyricsOpen) {
+        derivedStateOf(structuralEqualityPolicy()) { if (lyricsOpen) -1 else sonoraSungIndex(lines, clock()) }
     }
     val provider = entity?.provider?.takeIf {
         loaded && it.isNotBlank() && it != "Unknown" &&
@@ -83,7 +83,7 @@ internal fun SonoraPreview(
         val entry = lines.getOrNull(current)?.takeIf {
             !lyricsOpen && loaded && lyrics.mediaId == metadata?.id && it.text.isNotBlank()
         }
-        val end = lines.getOrNull(current + 1)?.time
+        val end = if (entry == null) 0L else lines.getOrNull(current + 1)?.time
             ?: metadata?.duration?.toLong()?.times(1000L) ?: 0L
         key(metadata?.id, lyricsOpen) {
             AnimatedContent(
@@ -169,7 +169,7 @@ private fun StripText(line: StripLine, clock: () -> Long, animate: Boolean) {
         if (entry == null || !animate) 0f else stripScrollAmount(clock(), start, sungEnd)
     }
     val style = androidx.compose.material3.MaterialTheme.typography.titleMedium.copy(
-        fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold,
+        fontSize = 15.5.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold,
     )
     if (timed != null) {
         com.mochyy.mochymusic.ui.player.sonora.SweptLyricLine(
@@ -217,10 +217,12 @@ internal fun SonoraQuality(open: () -> Unit) {
 // not cancel an in-flight frame or restart the line transition.
 @Composable
 internal fun rememberPlayerLyricClock(connection: PlayerConnection, enabled: Boolean): () -> Long {
+    // Avoid subscribing to playback and offset changes when no lyric surface is visible.
+    if (!enabled) return remember(connection) { { 0L } }
     val metadata by connection.mediaMetadata.collectAsState()
     val track = metadata?.id
     val visible by connection.isUiVisible.collectAsState()
-    val running = enabled && visible && track != null
+    val running = visible && track != null
     val playing by connection.isEffectivelyPlaying.collectAsState()
     val offset by connection.lyricsOffsetMs.collectAsState()
     // Visible rows retain this clock while the activity is stopped.

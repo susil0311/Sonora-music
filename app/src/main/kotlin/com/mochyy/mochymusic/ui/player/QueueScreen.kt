@@ -142,7 +142,10 @@ fun QueueScreen(
     val snapshot by playerConnection.queueSnapshot.collectAsState()
     val localQueue by playerConnection.canReorderQueue.collectAsState(initial = false)
     val queueItems = snapshot.items
-    val stableIds = remember(queueItems) { queueItems.map { it.uid }.toSet().size == queueItems.size }
+    val stableIds = remember(queueItems) {
+        val seen = HashSet<Int>(queueItems.size)
+        queueItems.all { seen.add(it.uid) }
+    }
     val canReorder = localQueue && stableIds
     val currentIndex = snapshot.currentIndex
     val queueTitle = snapshot.title
@@ -176,14 +179,18 @@ fun QueueScreen(
     val rows = localRows ?: playerRows
     val original = queueActions != null
     val upcoming = remember(playerRows, original, stableIds) {
-        if (!original || !stableIds) emptyList() else playerRows.filterIsInstance<QueueRow.Song>()
-            .filter { it.section.reorderable }
+        if (!original || !stableIds) emptyList() else playerRows.mapNotNull { row ->
+            (row as? QueueRow.Song)?.takeIf { it.section.reorderable }
+        }
     }
     var selecting by remember(original) { mutableStateOf(false) }
     var picked by remember { mutableStateOf(emptySet<Int>()) }
     var pending by remember { mutableStateOf<List<QueueItemData>>(emptyList()) }
     if (original) LaunchedEffect(upcoming) {
-        picked = picked.intersect(upcoming.map { it.item.uid }.toSet())
+        val selectedIds = picked
+        if (selectedIds.isNotEmpty()) {
+            picked = upcoming.mapNotNullTo(mutableSetOf<Int>()) { it.item.uid.takeIf(selectedIds::contains) }
+        }
         if (upcoming.isEmpty()) selecting = false
     }
     if (pending.isNotEmpty()) {
@@ -220,8 +227,9 @@ fun QueueScreen(
 
     val listState = rememberLazyListState(
         // open on now playing with history tucked above it, and the list keeps that header wher it is as songs move from one section into the next
-        initialFirstVisibleItemIndex = rows.indexOfFirst { it is QueueRow.Header && it.section != QueueSection.HISTORY }
-            .coerceAtLeast(0),
+        initialFirstVisibleItemIndex = remember(playerRows) {
+            playerRows.indexOfFirst { it is QueueRow.Header && it.section != QueueSection.HISTORY }.coerceAtLeast(0)
+        },
     )
     val reorderState = rememberReorderableLazyListState(
         lazyListState = listState,
@@ -229,9 +237,12 @@ fun QueueScreen(
         scrollThresholdPadding = PaddingValues(bottom = controlsClearance),
     ) { from, to ->
         val current = localRows ?: return@rememberReorderableLazyListState
-        val fromIndex = current.indexOfFirst { it.key == from.key }
-        val toIndex = current.indexOfFirst { it.key == to.key }
-        if (fromIndex < 0 || toIndex < 0) return@rememberReorderableLazyListState
+        // The lazy list and rows share indices. Verify keys in case a drag outruns layout.
+        val fromIndex = if (current.getOrNull(from.index)?.key == from.key) from.index
+            else current.indexOfFirst { it.key == from.key }
+        val toIndex = if (current.getOrNull(to.index)?.key == to.key) to.index
+            else current.indexOfFirst { it.key == to.key }
+        if (fromIndex < 0 || toIndex < 0 || fromIndex == toIndex) return@rememberReorderableLazyListState
         localRows = current.toMutableList().apply { add(toIndex, removeAt(fromIndex)) }
         haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
     }
@@ -292,7 +303,11 @@ fun QueueScreen(
 
     // The song the card shows as "Next Song": its row is what the card grows into.
     val nextUid = queueItems.getOrNull(currentIndex + 1)?.uid
-    val nextRowIndex = rows.indexOfFirst { it is QueueRow.Song && it.item.uid == nextUid && it.section != QueueSection.HISTORY }
+    val nextRowIndex = remember(rows, nextUid) {
+        if (nextUid == null) -1 else rows.indexOfFirst {
+            it is QueueRow.Song && it.item.uid == nextUid && it.section != QueueSection.HISTORY
+        }
+    }
     if (morph != null) {
         LaunchedEffect(nextRowIndex) {
             if (nextRowIndex < 0) morph.pageArtAnchor = androidx.compose.ui.geometry.Offset.Unspecified
@@ -647,7 +662,7 @@ private sealed interface QueueRow {
 private fun buildQueueRows(items: List<QueueItemData>, currentIndex: Int, showPlaying: Boolean, showHistory: Boolean): List<QueueRow> {
     val rows = ArrayList<QueueRow>(items.size + 4)
     // window uids are hashed down to an int, if two collide keep the lazy keys unique anyway rather than crash the list
-    val usedKeys = HashSet<Any>(items.size * 2)
+    val usedKeys = HashSet<Int>(items.size)
     fun addSong(index: Int, section: QueueSection) {
         val item = items[index]
         val key: Any = if (usedKeys.add(item.uid)) item.uid else "${item.uid}#$index"

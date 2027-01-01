@@ -761,9 +761,13 @@ private fun PlayerSheet(
     val lyricsPageMountedState = remember {
         derivedStateOf { lyricsPageProgressState.value > 0.001f || transition.preparing == PlayerPage.LYRICS }
     }
+    // Only the provider label is shown above the seek bar while lyrics are open.
+    val previewVisible by remember(sonoraLayout, sonoraPreview) {
+        derivedStateOf { sonoraLayout && sonoraPreview && !showLyricsState.value && controlsHiddenState.value < 0.999f }
+    }
     val lyricPosition = rememberPlayerLyricClock(
         playerConnection,
-        sheetShowingState.value && ((sonoraLayout && sonoraPreview) ||
+        sheetShowingState.value && !studioEngaged && (previewVisible ||
             (sonoraLyricsPage && lyricsPageMountedState.value)),
     )
     val queuePageMountedState = remember {

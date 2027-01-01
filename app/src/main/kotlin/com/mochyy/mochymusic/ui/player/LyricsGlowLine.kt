@@ -88,7 +88,7 @@ private val LyricsTapShape = androidx.compose.foundation.shape.RoundedCornerShap
 // how far a line synced line sits below its place whlie waiting, it rises into place as it becomes active
 private val LyricsWaitingDrop = 3.dp
 
-private val LyricsFontSize = 32.sp
+private val LyricsFontSize = 31.sp
 private val LyricsLineHeight = 40.sp
 
 private val BlurStageRadii = floatArrayOf(0f, 5f, 12f)
@@ -341,19 +341,20 @@ fun LyricsGlowLine(
     val alphaState = com.mochyy.mochymusic.ui.utils.animateFloatOnChange(targetAlpha * plainDim, animSpec)
     val compact = paneWidth < 520.dp
     val wide = paneWidth >= 900.dp
-    val baseSp = when { compact -> if (syncedLine) 34f else 30f; wide -> 48f; else -> 34f }
-    val backingSp = when { compact -> 23f; wide -> baseSp * 0.667f; else -> baseSp * 0.65f }
+    val baseSp = when { compact -> if (syncedLine) 33f else 29f; wide -> 47f; else -> 33f }
+    val backingSp = when { compact -> 22f; wide -> baseSp * 0.667f; else -> baseSp * 0.65f }
     val baseSize = when {
         !sonoraTypography -> LyricsFontSize
         background -> backingSp.sp
-        tamil && compact -> if (syncedLine) 32.sp else 29.sp
+        tamil && compact -> if (syncedLine) 31.sp else 28.sp
         else -> baseSp.sp
     }
     val lineSize = if (tamil) (baseSize.value + tamilSizeDelta).sp else baseSize
+    val indic = compact && sonoraTypography && remember(leadText) { leadText.any { it.code in 0x0900..0x0DFF } }
     val lineHeightSp = when {
         !sonoraTypography -> LyricsLineHeight.value
         compact && tamil -> maxOf(if (background) 29f else if (syncedLine) 41f else 36f, lineSize.value * 1.35f)
-        compact && leadText.any { it.code in 0x0900..0x0DFF } -> lineSize.value * 1.45f
+        indic -> lineSize.value * 1.45f
         compact && background -> 29f
         compact && syncedLine -> 41f
         tamil -> lineSize.value * 1.48f
@@ -1549,7 +1550,7 @@ private fun rememberBackingExpand(
     return remember(state) { { state.floatValue } }
 }
 
-private val BackingVocalFontSize = 21.sp
+private val BackingVocalFontSize = 20.sp
 private val BackingVocalLineHeight = 26.sp
 
 private fun smoothstep(t: Float): Float {

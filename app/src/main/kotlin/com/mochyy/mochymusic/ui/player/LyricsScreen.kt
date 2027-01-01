@@ -51,6 +51,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -318,7 +319,7 @@ fun LyricsScreen(
         playerConnection, sonoraLyrics && !unsynced && lines.isNotEmpty(),
     )
     val currentIndex by remember(lines, unsynced, sonoraLyrics, progress, lyricsOffsetMs, framePosition) {
-        derivedStateOf { when {
+        derivedStateOf(structuralEqualityPolicy()) { when {
             unsynced -> -1
             sonoraLyrics -> sonoraSungIndex(lines, framePosition())
             else -> LyricsUtils.findCurrentLineIndex(lines, progress.value.position + lyricsOffsetMs.value)
@@ -326,7 +327,12 @@ fun LyricsScreen(
     }
 
     val anchorIndex by remember(lines, unsynced, sonoraLyrics, progress, lyricsOffsetMs, framePosition) {
-        derivedStateOf { if (unsynced) -1 else lyricAnchorIndex(lines, if (sonoraLyrics) framePosition() else progress.value.position + lyricsOffsetMs.value, sonoraLyrics) }
+        derivedStateOf(structuralEqualityPolicy()) {
+            if (unsynced) -1 else {
+                val now = if (sonoraLyrics) framePosition() else progress.value.position + lyricsOffsetMs.value
+                anchorFromIndex(lines, now, sonoraLyrics, currentIndex)
+            }
+        }
     }
 
     // Lead only the viewport. Word sweeps and overlapping voices use the audible position.
@@ -542,9 +548,9 @@ fun LyricsScreen(
 
             val current = visible.offset - layoutInfo.viewportStartOffset
             // a gap row above the target collapses during this same scroll and lifts the target by its height, so scroll only the rest or the line overshoots
-            val collapsing = layoutInfo.visibleItemsInfo
-                .filter { it.index < targetRow && rows.getOrNull(it.index) is LyricRow.Interlude }
-                .sumOf { it.size }
+            val collapsing = layoutInfo.visibleItemsInfo.sumOf {
+                        if (it.index < targetRow && rows.getOrNull(it.index) is LyricRow.Interlude) it.size else 0
+                    }
             val anchor = when {
                     amSynced -> layoutInfo.beforeContentPadding
                     else -> restingOffset
@@ -589,8 +595,12 @@ fun LyricsScreen(
     }
 
     /** Which gap, if any, is happening right now. [NoInterlude] when a line is being sung. */
-    val activeInterlude by remember(lines, rows, framePosition, sonoraLyrics) {
-        derivedStateOf { activeInterludeOf(rows, if (sonoraLyrics) framePosition() else progress.value.position + lyricsOffsetMs.value) }
+    val gaps = remember(rows) { rows.filterIsInstance<LyricRow.Interlude>() }
+    val activeInterlude by remember(gaps, framePosition, sonoraLyrics, progress, lyricsOffsetMs) {
+        derivedStateOf(structuralEqualityPolicy()) {
+            if (gaps.isEmpty()) NoInterlude
+            else activeInterludeOf(gaps, if (sonoraLyrics) framePosition() else progress.value.position + lyricsOffsetMs.value)
+        }
     }
 
     // only honour the agent tags when the song has more than one voice, untagged lines count as the lead voice and background vocals are left out so a solo track doesn't fake a second voice
@@ -1035,7 +1045,12 @@ internal fun sonoraLeadMs(lines: List<LyricsEntry>, index: Int): Long {
 
 // the line the list rests on: the sung one, or an earlier one whose words are still running into it
 internal fun lyricAnchorIndex(lines: List<LyricsEntry>, positionMs: Long, exact: Boolean = false): Int {
-    var i = if (exact) sonoraSungIndex(lines, positionMs) else LyricsUtils.findCurrentLineIndex(lines, positionMs)
+    val index = if (exact) sonoraSungIndex(lines, positionMs) else LyricsUtils.findCurrentLineIndex(lines, positionMs)
+    return anchorFromIndex(lines, positionMs, exact, index)
+}
+
+private fun anchorFromIndex(lines: List<LyricsEntry>, positionMs: Long, exact: Boolean, index: Int): Int {
+    var i = index
     // the line finder returns the lien count once playback is past the final line, so don't walk back from there, there's no active line to anchor
     if (i <= 0 || i >= lines.size) return i
     while (i > 0) {
