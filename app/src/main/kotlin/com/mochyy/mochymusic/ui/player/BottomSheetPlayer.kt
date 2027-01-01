@@ -829,8 +829,7 @@ private fun PlayerSheet(
             !bannerReady -> defaultCoverHeight
             sonoraPortrait -> maxOf(bannerBottom, screenWidth * (4f / 3f))
             else -> bannerBottom
-        }.coerceIn(screenHeight * com.mochyy.mochymusic.ui.player.customize.MinCoverRegionFraction,
-            screenHeight * com.mochyy.mochymusic.ui.player.customize.MaxCoverRegionFraction)
+        }.coerceAtMost(screenHeight)
         val artOffset = with(density) {
             (bannerHeight - defaultCoverHeight).toPx()
         }
@@ -1150,6 +1149,7 @@ private fun PlayerSheet(
                     coverOffsetProvider = artShift,
                     discoveryPortrait = discoveryPortrait && (sonoraLyricsPage || transition.page == PlayerPage.QUEUE),
                     discoverySleeve = sleeveRect,
+                    measuredBanner = bannerReady,
                     sonoraFadeShare = if (bannerReady && bannerHeight > 0.dp) {
                         0.42f * (bannerBottom / bannerHeight).coerceIn(0f, 1f)
                     } else 0.42f,

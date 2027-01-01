@@ -230,6 +230,7 @@ private class MorphEndpointsPx(
     val statusTopPx: Float,
     val dpPx: Float,
     val coverOffset: () -> Float,
+    val measuredBanner: Boolean,
     val targetArt: () -> FloatArray? = { null },
     // how full the edge to edge cover is right now, 0 the square card and 1 all of it
     val fullness: () -> Float = { 1f },
@@ -266,11 +267,13 @@ private class MorphEndpointsPx(
             return
         }
         val offset = coverOffset()
-        if (offset == 0f) {
+        // Sonora already measured the banner against the title. Keep the editor offset
+        // without reapplying the generic cover region limits.
+        if (offset == 0f || measuredBanner) {
             out[0] = fullArtXPx
             out[1] = fullArtYPx
             out[2] = fullArtWidthPx
-            out[3] = fullArtHeightPx
+            out[3] = if (measuredBanner) (fullArtHeightPx + offset).coerceAtLeast(1f).coerceAtMost(fullHeightPx) else fullArtHeightPx
             return
         }
         val box = coverArtBoxF(boxedStage, fullWidthPx, fullHeightPx, statusTopPx, dpPx, offset, inset = stageInset)
@@ -536,6 +539,7 @@ fun MorphingCover(
     coverOffsetProvider: () -> Float = { 0f },
     discoveryPortrait: Boolean = false,
     discoverySleeve: FloatArray? = null,
+    measuredBanner: Boolean = false,
     sonoraFadeShare: Float = 0.42f,
     // told when a youtube video starts or stops showing on the cover, so the chevron can offer the full video mode
     onVideoShowingChange: (Boolean) -> Unit = {},
@@ -673,7 +677,7 @@ fun MorphingCover(
     val foot: () -> Float = remember(stage, fullness) { if (stage == null) ({ 1f }) else ({ stage.foot(fullness()) }) }
 
     val currentCoverOffset by androidx.compose.runtime.rememberUpdatedState(coverOffsetProvider)
-    val endpointsPx = remember(endpoints, density, moduleCover, fullness, discoverySleeve) {
+    val endpointsPx = remember(endpoints, density, moduleCover, fullness, discoverySleeve, measuredBanner) {
         with(density) {
             MorphEndpointsPx(
                 // the collapsed mini player doesn't play the video any more, so a video song keeps the same square squircle cover as any other
@@ -708,6 +712,7 @@ fun MorphingCover(
                 statusTopPx = statusBarTop.toPx(),
                 dpPx = density.density,
                 coverOffset = { currentCoverOffset() },
+                measuredBanner = measuredBanner,
                 targetArt = if (moduleCover) ({ com.mochyy.mochymusic.ui.player.styles.ModuleCoverSlot.rect }) else ({ discoverySleeve }),
                 fullness = fullness,
             )
