@@ -98,7 +98,7 @@ class SharedPlaylists @Inject constructor(
 
     // puts a playlist on mochy's server with its current songs; runs off main thread so room queries never crash
     suspend fun share(playlistId: String): SharedResult = withContext(Dispatchers.IO) {
-        if (!OfficialApp.isAllowed(appContext)) return@withContext SharedResult.Refused(OfficialApp.UnofficialCode)
+        if (!SocialServer.enabled) return@withContext SharedResult.Refused(OfficialApp.UnofficialCode)
         val session = socials.session ?: return@withContext SharedResult.Refused("signed_out")
         val playlist = database.playlistEntity(playlistId) ?: return@withContext SharedResult.Refused("no_such_playlist")
         if (playlist.remoteId != null) return@withContext SharedResult.Ready(playlistId, playlist.remoteId)
@@ -208,7 +208,7 @@ class SharedPlaylists @Inject constructor(
                 withContext(Dispatchers.Main) { done(webUrl(existing.remoteId), null) }
                 return@launch
             }
-            if (!OfficialApp.isAllowed(appContext)) {
+            if (!SocialServer.enabled) {
                 withContext(Dispatchers.Main) { done(null, OfficialApp.UnofficialCode) }
                 return@launch
             }
@@ -220,7 +220,7 @@ class SharedPlaylists @Inject constructor(
                 CatalogBackend.playlist(browseId).completed().getOrNull()?.songs.orEmpty()
             }
             val tracks = buildJsonArray {
-                resolvedSongs.take(MaxOpsPerPush).forEach { song ->
+                resolvedSongs.take(MaxSharedTracks).forEach { song ->
                     val track = SharedTrack(
                         yt = song.id.takeIf { YouTubeId.matches(it) },
                         title = song.title,
@@ -330,7 +330,7 @@ class SharedPlaylists @Inject constructor(
         if (ops.isEmpty()) return false
         // new rows get their entry ids before sending, so a dropped connection resends the same adds instead of doubling them
         database.withTransaction { ops.filter { it.kind == SharedOp.Kind.Add }.forEach { op -> op.rowId?.let { setRemoteEntry(it, op.entryId, null, null) } } }
-        val batch = ops.take(MaxOpsPerPush)
+        val batch = ops
         val songOf = database.playlistSongMaps(playlistId, 0).associate { it.id to it.songId }
         val tracks = batch.filter { it.kind == SharedOp.Kind.Add }.associate { op -> op.entryId to op.rowId?.let(songOf::get)?.let { trackOf(it) } }
         val body = buildJsonArray {
@@ -353,7 +353,10 @@ class SharedPlaylists @Inject constructor(
         val pushed = api.pushChanges(session, playlist.remoteId!!, body) as? SocialReply.Ok ?: return false
         val reply = pushed.value
         val expectedVersion = (playlist.remoteVersion ?: 0) + 1
-        if (reply.version == expectedVersion && reply.changes.isNotEmpty()) {
+        if (reply.reset && reply.playlist != null) {
+            etags.remove(playlistId)
+            applyWhole(playlist, reply.playlist)
+        } else if (reply.version == expectedVersion && reply.changes.isNotEmpty()) {
             applyChanges(playlist, reply)
             etags.remove(playlistId)
         } else if (reply.version > expectedVersion) {
@@ -513,11 +516,11 @@ class SharedPlaylists @Inject constructor(
         const val Owner = "owner"
         const val Editor = "editor"
         const val Follower = "follower"
-        private const val MaxOpsPerPush = 200
+        private const val MaxSharedTracks = 5000
         private const val LogTag = "SharedPlaylists"
         private val YouTubeId = Regex("^[A-Za-z0-9_-]{11}$")
         private val MembersSerializer = ListSerializer(SharedMember.serializer())
 
-        fun webUrl(remoteId: String) = "${SocialServer.Official}/playlist/$remoteId"
+        fun webUrl(remoteId: String) = "${SocialServer.origin}/playlist/$remoteId"
     }
 }

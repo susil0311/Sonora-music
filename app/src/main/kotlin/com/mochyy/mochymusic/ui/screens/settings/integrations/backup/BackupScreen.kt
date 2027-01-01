@@ -50,8 +50,7 @@ import kotlinx.coroutines.launch
 
 const val BackupRoute = "integrations_settings/backup"
 
-// onedrive stays off the page until its microsoft app is registered, the code behind it is ready
-private val ShownClouds = listOf(CloudKind.Dropbox, CloudKind.WebDav)
+private val ShownClouds = listOf(CloudKind.Dropbox, CloudKind.OneDrive, CloudKind.WebDav)
 
 @Composable
 fun BackupScreen(
@@ -180,7 +179,7 @@ private fun CloudGroup(
     onDisconnect: () -> Unit,
 ) {
     val providers = if (showDrive) ShownClouds + CloudKind.GoogleDrive else ShownClouds
-    val clouds = providers.map { kind ->
+    val clouds = providers.filter { it == CloudKind.WebDav || account?.kind == it || isConfigured(it) }.map { kind ->
         val connected = account?.kind == kind
         val configured = isConfigured(kind)
         SettingsItem(

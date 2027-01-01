@@ -1,0 +1,16 @@
+services:
+  community:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      PUBLIC_ORIGIN: https://${SONORA_SERVER_HOST:?Set SONORA_SERVER_HOST}
+      ROOM_PASSWORD: ${ROOM_PASSWORD:?Set ROOM_PASSWORD}
+      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
+      APP_CERT_SHA256: ${APP_CERT_SHA256:-}
+      APP_ID: ${APP_ID:-moe.susil.sonora}
+    volumes:
+      - data:/data
+volumes:
+  data:

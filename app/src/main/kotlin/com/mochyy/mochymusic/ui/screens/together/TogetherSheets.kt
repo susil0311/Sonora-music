@@ -230,7 +230,8 @@ internal fun ListenTogetherHubBody(
     val blocked = !local && currentCheck is ServerCheck.Blocked
     val guardAction: (() -> Unit) -> () -> Unit = { action ->
         {
-            if (blocked) TopToaster.error(context.getString(R.string.together_unofficial_app))
+            if (!local && selected.isBlank()) onOpenServers()
+            else if (blocked) TopToaster.error(context.getString(R.string.together_unofficial_app))
             else action()
         }
     }
@@ -319,11 +320,11 @@ internal fun TogetherServersSheetBody() {
                     SocialText(health?.name?.takeIf { it.isNotBlank() } ?: TogetherServers.label(url), 15.sp)
                     if (status is ServerCheck.Blocked) {
                         SocialText(stringResource(R.string.together_official_only_short), 11.sp, color = TogetherColors.Warning, weight = FontWeight.Medium)
-                    } else if (url != TogetherServers.Official) {
+                    } else if (url != com.mochyy.mochymusic.social.SocialServer.origin) {
                         SocialText(stringResource(R.string.socials_third_party), 11.sp, color = Color(0xFF9A9AA0), weight = FontWeight.Medium)
                     }
                 }
-                if (url != TogetherServers.Official) {
+                if (url != com.mochyy.mochymusic.social.SocialServer.origin) {
                     SocialText(
                         stringResource(R.string.together_remove_server),
                         12.sp,
@@ -461,7 +462,7 @@ internal fun CreateRoomBody(
         SocialPill(
             text = stringResource(R.string.together_make_room),
             onClick = ::make,
-            enabled = !making && (!needsPassword || password.isNotBlank()),
+            enabled = (local || selected.isNotBlank()) && !making && (!needsPassword || password.isNotBlank()),
             modifier = Modifier.align(Alignment.CenterHorizontally),
         )
     }
@@ -492,7 +493,8 @@ internal fun JoinRoomBody(
     val needsPassword = !local && health?.needsPassword == true
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
-    LaunchedEffect(code, password) {
+    LaunchedEffect(code, password, needsPassword, selected) {
+        if (!local && selected.isBlank()) return@LaunchedEffect
         // no "already joining" check: a new code or password cancels the older try, which may not have unlocked yet
         if (code.length != 6 || (needsPassword && password.isBlank())) return@LaunchedEffect
         // wait until the password stops changing, so a half-typed one isn't tried

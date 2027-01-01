@@ -80,13 +80,14 @@ fun IntegrationsScreen(navController: NavController, modules: ModulesViewModel =
                     onClick = { navController.navigate(appManagerRoute(Slot.Accounts)) },
                 )
             }
-            IntegrationRow(
+            if (com.mochyy.mochymusic.BuildConfig.DISCORD_CLIENT_ID.isNotBlank()) IntegrationRow(
                 name = "Discord",
                 description = stringResource(R.string.integration_discord_desc),
                 icon = R.drawable.integration_discord,
                 onClick = { navController.navigate(DiscordRoute) },
             )
-            IntegrationRow(
+            if (com.mochyy.mochymusic.BuildConfig.LASTFM_API_KEY.isNotBlank() &&
+                com.mochyy.mochymusic.BuildConfig.LASTFM_SECRET.isNotBlank()) IntegrationRow(
                 name = ScrobbleSite.LASTFM.label,
                 description = stringResource(R.string.integration_scrobbling_desc, ScrobbleSite.LASTFM.label),
                 icon = R.drawable.integration_lastfm,

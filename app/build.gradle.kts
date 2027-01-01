@@ -44,6 +44,15 @@ extensions.configure<ApplicationExtension> {
             "Invalid SONORA_SUPPORT_UPI format"
         }
         buildConfigField("String", "SONORA_SUPPORT_UPI", "\"$supportAddress\"")
+        val socialHost = (localProperties.getProperty("SONORA_SERVER_HOST")
+            ?: System.getenv("SONORA_SERVER_HOST") ?: "").trim().lowercase()
+        require(socialHost.isEmpty() || (socialHost.length <= 253 &&
+            socialHost.matches(Regex("[a-z0-9-]+([.][a-z0-9-]+)+")) &&
+            socialHost != "mochy.fun" && !socialHost.endsWith(".mochy.fun"))) {
+            "SONORA_SERVER_HOST must be your own DNS hostname without scheme or path"
+        }
+        buildConfigField("String", "SONORA_SERVER_HOST", "\"$socialHost\"")
+        manifestPlaceholders["sonoraServerHost"] = socialHost.ifBlank { "unconfigured.invalid" }
         applicationId = "moe.susil.sonora"
         minSdk = 24
         targetSdk = 37

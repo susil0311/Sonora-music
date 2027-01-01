@@ -217,7 +217,7 @@
                 <data android:pathPrefix="/" />
             </intent-filter>
 
-            <!-- mochy.fun profile and playlist links open in the app; the site's .well-known/assetlinks.json says it's ours -->
+            <!-- Verify only links from the configured Sonora instance. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
 
@@ -225,7 +225,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
 
                 <data android:scheme="https" />
-                <data android:host="mochy.fun" />
+                <data android:host="${sonoraServerHost}" />
                 <data android:pathPrefix="/user/" />
                 <data android:pathPrefix="/playlist/" />
             </intent-filter>
@@ -1106,15 +1106,7 @@
 
                 <data android:scheme="${discordRedirectScheme}" />
             </intent-filter>
-            <!-- mochy's own page after discord's sign-in opens the app with this, and shows a code to paste when the phone won't -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
 
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-
-                <data android:scheme="mochy-socials" android:host="signed-in" />
-            </intent-filter>
         </activity>
 
         <!-- dropbox's and onedrive's sign-in pages send the browser back here for cloud backups -->

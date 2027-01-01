@@ -1925,7 +1925,7 @@ class MainActivity : ComponentActivity() {
         return true
     }
 
-    // a mochy.fun playlist link: with an invite it joins you as a collaborator, without one it keeps a copy that follows the original
+    // a Sonora playlist link: with an invite it joins you as a collaborator, without one it keeps a copy that follows the original
     private fun openSharedPlaylist(remoteId: String, invite: String?, navController: NavHostController) {
         com.mochyy.mochymusic.ui.component.TopToaster.show(getString(R.string.playlist_opening), iconRes = R.drawable.queue_music)
         lifecycle.coroutineScope.launch(Dispatchers.IO) {
@@ -1966,8 +1966,9 @@ class MainActivity : ComponentActivity() {
         fun safeRouteId(raw: String?): String? =
             raw?.trim()?.takeIf { it.isNotEmpty() && it.length <= 256 && !it.contains('/') && !it.contains("..") && !it.contains('?') && !it.contains('#') && !it.any(Char::isWhitespace) }
 
-        // mochy.fun links are mochy's own pages, checked before the youtube paths below that share names like "playlist"
-        if (uri.host.equals("mochy.fun", ignoreCase = true) || uri.host.equals("www.mochy.fun", ignoreCase = true)) {
+        // Sonora links are mochy's own pages, checked before the youtube paths below that share names like "playlist"
+        if (BuildConfig.SONORA_SERVER_HOST.isNotBlank() && uri.scheme == "https" &&
+            uri.host.equals(BuildConfig.SONORA_SERVER_HOST, ignoreCase = true) && (uri.port == -1 || uri.port == 443)) {
             val id = safeRouteId(uri.pathSegments.getOrNull(1))
             when (uri.pathSegments.firstOrNull()) {
                 "user" -> id?.let { navController.navigate(com.mochyy.mochymusic.ui.screens.social.SocialRoutes.profile(it)) }

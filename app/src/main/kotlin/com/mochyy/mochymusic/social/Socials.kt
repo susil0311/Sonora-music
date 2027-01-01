@@ -1,4 +1,4 @@
-// signing in to mochy's server with the discord login mochy already has, and everything the social pages ask of it
+// signing in to the configured Sonora server with the discord login mochy already has, and everything the social pages ask of it
 
 package com.mochyy.mochymusic.social
 
@@ -42,10 +42,10 @@ import javax.inject.Singleton
 sealed interface SocialAccount {
     data object SignedOut : SocialAccount
 
-    /** discord's page is open, or mochy's server is checking the login */
+    /** discord's page is open, or the configured Sonora server is checking the login */
     data object Connecting : SocialAccount
 
-    /** [member] is whether they're in mochy's bar, which rooms on mochy's server need */
+    /** [member] is whether they're in mochy's bar, which rooms on the configured Sonora server need */
     data class SignedIn(val me: SocialProfile, val member: Boolean, val memberScope: Boolean) : SocialAccount
 
     data class Failed(val problem: SocialProblem) : SocialAccount
@@ -60,7 +60,7 @@ class Socials @Inject constructor(
     private val discord: DiscordAuth,
     private val database: MusicDatabase,
 ) {
-    private val prefs = context.getSharedPreferences(PrefsName, Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences(PrefsName + "_" + com.mochyy.mochymusic.BuildConfig.SONORA_SERVER_HOST, Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val pushing = Mutex()
     private val _session = MutableStateFlow(readSession())
@@ -70,7 +70,7 @@ class Socials @Inject constructor(
     val session: String? get() = _session.value
     val hasDiscord: Flow<Boolean> = discord.signedIn
 
-    // set while discord's page is open for the socials page, so finishing there carries straight on to mochy's server
+    // set while discord's page is open for the socials page, so finishing there carries straight on to the configured Sonora server
     @Volatile private var connectAfterDiscord = false
     @Volatile private var lastMeRefreshAt = 0L
 
@@ -97,7 +97,7 @@ class Socials @Inject constructor(
                 .map { it[com.mochyy.mochymusic.constants.SimulateForkKey] ?: false }
                 .distinctUntilChanged()
                 .collect { simulating ->
-                    if (simulating || !OfficialApp.isAllowed(context)) {
+                    if (simulating || !SocialServer.enabled) {
                         _account.value = SocialAccount.Failed(SocialProblem.Unofficial)
                     } else {
                         val restored = cachedAccount()
@@ -131,9 +131,9 @@ class Socials @Inject constructor(
         if (_account.value == SocialAccount.Connecting) _account.value = cachedAccount()
     }
 
-    /** Signs in to mochy's server with the discord login; false when there isn't a discord login to use yet. */
+    /** Signs in to the configured Sonora server with the discord login; false when there isn't a discord login to use yet. */
     suspend fun connect(): Boolean {
-        if (!OfficialApp.isAllowed(context)) {
+        if (!SocialServer.enabled) {
             _account.value = SocialAccount.Failed(SocialProblem.Unofficial)
             return true
         }
@@ -180,7 +180,7 @@ class Socials @Inject constructor(
 
     // refreshes your own profile with a short cooldown so reopening the screen doesn't repeat d1 queries
     suspend fun refreshMe(force: Boolean = false) {
-        if (!OfficialApp.isAllowed(context)) {
+        if (!SocialServer.enabled) {
             _account.value = SocialAccount.Failed(SocialProblem.Unofficial)
             return
         }
@@ -214,7 +214,7 @@ class Socials @Inject constructor(
         return reply
     }
 
-    /** Signs out of mochy's server only; the discord login and its status stay as they are. */
+    /** Signs out of the configured Sonora server only; the discord login and its status stay as they are. */
     suspend fun signOut() {
         session?.let { api.signOut(it) }
         forgetSession()
@@ -392,7 +392,7 @@ class Socials @Inject constructor(
 
     // the last profile the server sent, so the pages open filled in before the network answers
     private fun cachedAccount(): SocialAccount {
-        if (!OfficialApp.isAllowed(context)) return SocialAccount.Failed(SocialProblem.Unofficial)
+        if (!SocialServer.enabled) return SocialAccount.Failed(SocialProblem.Unofficial)
         if (prefs.getString(SessionKey, null) == null) return SocialAccount.SignedOut
         val me = prefs.getString(MeKey, null)?.let { runCatching { api.json.decodeFromString(SocialProfile.serializer(), it) }.getOrNull() }
             ?: return SocialAccount.SignedOut

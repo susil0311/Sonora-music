@@ -123,7 +123,8 @@ class SocialApi @Inject constructor(@ApplicationContext private val context: Con
 
     // checks playlist changes using etag so unchanged polls return an empty 304 from cloudflare
     suspend fun changesConditional(session: String?, id: String, since: Int, etag: String?): SocialReply<ChangesCheck> = withContext(Dispatchers.IO) {
-        val url = "${SocialServer.Official}${SocialServer.Base}/playlists/${id.encoded()}/changes".toHttpUrl().newBuilder()
+        if (!SocialServer.enabled) return@withContext SocialReply.Offline
+        val url = "${SocialServer.origin}${SocialServer.Base}/playlists/${id.encoded()}/changes".toHttpUrl().newBuilder()
             .addQueryParameter("since", since.toString())
             .build()
         val builder = Request.Builder().url(url).get()
@@ -131,8 +132,7 @@ class SocialApi @Inject constructor(@ApplicationContext private val context: Con
                 if (session != null) header("Authorization", "Bearer $session")
                 if (etag != null) header("If-None-Match", etag)
             }
-        val request = OfficialApp.signRequest(context, builder, "GET", url.encodedPath, session ?: "")
-            ?: return@withContext SocialReply.Refused(403, OfficialApp.UnofficialCode)
+        val request = builder.build()
         try {
             client.newCall(request).execute().use { response ->
                 val nextTag = response.header("ETag") ?: etag
@@ -193,7 +193,8 @@ class SocialApi @Inject constructor(@ApplicationContext private val context: Con
         body: JsonObject? = null,
         query: Map<String, String> = emptyMap(),
     ): SocialReply<String> = withContext(Dispatchers.IO) {
-        val url = "${SocialServer.Official}${SocialServer.Base}$path".toHttpUrl().newBuilder()
+        if (!SocialServer.enabled) return@withContext SocialReply.Offline
+        val url = "${SocialServer.origin}${SocialServer.Base}$path".toHttpUrl().newBuilder()
             .apply { query.forEach { (key, value) -> addQueryParameter(key, value) } }
             .build()
         val payload = when {
@@ -203,8 +204,7 @@ class SocialApi @Inject constructor(@ApplicationContext private val context: Con
         }
         val builder = Request.Builder().url(url).method(method, payload)
             .apply { if (session != null) header("Authorization", "Bearer $session") }
-        val request = OfficialApp.signRequest(context, builder, method, url.encodedPath, session ?: "")
-            ?: return@withContext SocialReply.Refused(403, OfficialApp.UnofficialCode)
+        val request = builder.build()
         try {
             client.newCall(request).execute().use { response ->
                 val text = response.body.string()

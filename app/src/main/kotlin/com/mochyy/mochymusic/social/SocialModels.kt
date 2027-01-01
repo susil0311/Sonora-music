@@ -73,7 +73,7 @@ data class SocialProfile(
     val shares: SocialShares = SocialShares(),
     val settings: ProfileSettings? = null,
 ) {
-    val url: String get() = "${SocialServer.Official}/user/$handle"
+    val url: String get() = "${SocialServer.origin}/user/$handle"
 }
 
 @Serializable
@@ -106,4 +106,7 @@ object SocialServer {
     /** mochy's own server; its pages live on the same address */
     const val Official = "https://mochy.fun"
     const val Base = "/l2g"
+    private val host = com.mochyy.mochymusic.BuildConfig.SONORA_SERVER_HOST
+    val origin = if (host.isBlank()) "" else "https://$host"
+    val enabled = origin.isNotEmpty() && com.mochyy.mochymusic.BuildConfig.DISCORD_CLIENT_ID.isNotBlank()
 }

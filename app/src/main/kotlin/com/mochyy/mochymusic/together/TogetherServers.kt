@@ -4,7 +4,6 @@ package com.mochyy.mochymusic.together
 
 import android.content.Context
 import androidx.core.content.edit
-import com.mochyy.mochymusic.social.OfficialApp
 import com.mochyy.mochymusic.social.SocialServer
 import com.mochyy.mochymusic.utils.AppProxy
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -55,10 +54,10 @@ class TogetherServers @Inject constructor(@ApplicationContext private val contex
             .build()
     }
 
-    private val _servers = MutableStateFlow(listOf(Official) + saved())
+    private val _servers = MutableStateFlow((listOf(SocialServer.origin) + saved().mapNotNull { normalize(it) }).filter { it.isNotBlank() && it != Official }.distinct())
     val servers: StateFlow<List<String>> = _servers.asStateFlow()
 
-    private val _selected = MutableStateFlow(prefs.getString(SelectedKey, null)?.takeIf { it in _servers.value } ?: Official)
+    private val _selected = MutableStateFlow(prefs.getString(SelectedKey, null)?.takeIf { it in _servers.value } ?: _servers.value.firstOrNull().orEmpty())
     val selected: StateFlow<String> = _selected.asStateFlow()
 
     fun select(url: String) {
@@ -71,35 +70,30 @@ class TogetherServers @Inject constructor(@ApplicationContext private val contex
         val url = normalize(typed) ?: return null
         if (url !in _servers.value) {
             _servers.value = _servers.value + url
-            prefs.edit { putString(ServersKey, JSONArray(_servers.value.drop(1)).toString()) }
+            prefs.edit { putString(ServersKey, JSONArray(_servers.value.filterNot { it == SocialServer.origin }).toString()) }
         }
         select(url)
         return url
     }
 
     fun remove(url: String) {
-        if (url == Official) return
+        if (url == Official || url == SocialServer.origin) return
         _servers.value = _servers.value - url
-        prefs.edit { putString(ServersKey, JSONArray(_servers.value.drop(1)).toString()) }
-        if (_selected.value == url) select(Official)
+        prefs.edit { putString(ServersKey, JSONArray(_servers.value.filterNot { it == SocialServer.origin }).toString()) }
+        if (_selected.value == url) select(_servers.value.firstOrNull().orEmpty())
     }
 
-    // checks reachability and official-app verification so forks show a warning sign on mochy's official server
+    // Probe the selected endpoint without sending a session or room password.
     suspend fun check(url: String): ServerCheck = withContext(Dispatchers.IO) {
-        val official = url == Official
-        val builder = Request.Builder().url("$url/l2g/health")
-        val request = if (official) {
-            OfficialApp.signRequest(context, builder, "GET", "/l2g/health", "") ?: return@withContext ServerCheck.Blocked
-        } else {
-            builder.build()
-        }
+        if (url.isBlank() || url == Official) return@withContext ServerCheck.Unreachable
         runCatching {
+            val request = Request.Builder().url("$url/l2g/health").get().build()
             client.newCall(request).execute().use { response ->
                 if (response.code == 403) return@use ServerCheck.Blocked
                 if (!response.isSuccessful) return@use ServerCheck.Unreachable
                 val parsed = json.decodeFromString<ServerHealth>(response.body.string())
                 if (parsed.protocol != ProtocolVersion) return@use ServerCheck.Unreachable
-                if (official && parsed.officialOnly && !parsed.appVerified) return@use ServerCheck.Blocked
+                if (parsed.officialOnly && !parsed.appVerified) return@use ServerCheck.Blocked
                 ServerCheck.Ready(parsed)
             }
         }.getOrElse { ServerCheck.Unreachable }
@@ -120,13 +114,13 @@ class TogetherServers @Inject constructor(@ApplicationContext private val contex
         private const val SelectedKey = "selected"
 
         /** How the pill shows a server: its address with /l2g, like the mockup. */
-        fun label(url: String) = "$url/l2g"
+        fun label(url: String) = if (url.isBlank()) "Add a server" else "$url/l2g"
 
         fun normalize(typed: String): String? {
             var text = typed.trim().removeSuffix("/").removeSuffix("/l2g").removeSuffix("/")
             if (text.isEmpty() || text.any(Char::isWhitespace)) return null
             if (!text.startsWith("http://") && !text.startsWith("https://")) text = "https://$text"
-            return runCatching { java.net.URI(text) }.getOrNull()?.takeIf { !it.host.isNullOrBlank() }?.let { text }
+            return runCatching { java.net.URI(text) }.getOrNull()?.takeIf { !it.host.isNullOrBlank() && !it.host.equals("mochy.fun", true) && it.userInfo == null && it.query == null && it.fragment == null }?.let { text }
         }
     }
 }

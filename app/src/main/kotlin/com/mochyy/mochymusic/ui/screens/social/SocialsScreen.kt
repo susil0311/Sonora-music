@@ -47,12 +47,10 @@ import androidx.navigation.NavController
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.SimulateForkKey
 import com.mochyy.mochymusic.di.SocialsEntryPoint
-import com.mochyy.mochymusic.modules.browser.StoreSignature
 import com.mochyy.mochymusic.social.PeopleKind
 import com.mochyy.mochymusic.social.SocialAccount
 import com.mochyy.mochymusic.social.SocialProblem
 import com.mochyy.mochymusic.ui.component.LocalMenuState
-import com.mochyy.mochymusic.ui.component.showPasteTokenSheet
 import com.mochyy.mochymusic.ui.component.TopToaster
 import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.screens.audiolab.LabBackButton
@@ -73,7 +71,7 @@ object SocialRoutes {
     const val Profile = "social_profile/{handle}"
     const val Edit = "social_profile_edit"
     const val People = "social_people/{handle}/{list}"
-    const val PrivacyUrl = "https://mochy.fun/privacy.html"
+    val PrivacyUrl get() = com.mochyy.mochymusic.social.SocialServer.origin + "/privacy.html"
     const val OfficialReleasesUrl = "https://github.com/realidkroo/Mochy-Music/releases"
 
     fun profile(handle: String) = "social_profile/${Uri.encode(handle)}"
@@ -105,8 +103,8 @@ internal fun SocialsContent(
     val context = LocalContext.current
     val account by viewModel.account.collectAsState()
     val (simulateFork) = rememberPreference(SimulateForkKey, false)
-    val officialBuild = remember(context) { StoreSignature.isOfficial(context) }
-    val blocked = !officialBuild || simulateFork || (account as? SocialAccount.Failed)?.problem == SocialProblem.Unofficial
+    val socialConfigured = com.mochyy.mochymusic.social.SocialServer.enabled
+    val blocked = !socialConfigured || simulateFork || (account as? SocialAccount.Failed)?.problem == SocialProblem.Unofficial
     Crossfade(targetState = !blocked && account is SocialAccount.SignedIn, animationSpec = tween(260), label = "socials") { signedIn ->
         if (signedIn) {
             SocialProfileContent(
@@ -182,33 +180,22 @@ private fun SocialsLanding(
                     modifier = morphState?.let { Modifier.reveal(it, row = 1) } ?: Modifier,
                 ) {
                     SocialText(stringResource(R.string.socials_title), 34.sp, weight = FontWeight.Bold, tracking = -0.04f, modifier = Modifier.weight(1f))
-                    SocialPill(
-                        text = stringResource(R.string.socials_privacy),
+                    if (!blocked) SocialPill(
+                    text = stringResource(R.string.socials_privacy),
                         icon = null,
                         onClick = { openLink(context, SocialRoutes.PrivacyUrl) },
                     )
                 }
                 Spacer(Modifier.height(22.dp))
                 if (blocked) {
-                    SocialForkCard(
-                        onGetOfficial = { openLink(context, SocialRoutes.OfficialReleasesUrl) },
-                        modifier = morphState?.let { Modifier.reveal(it, row = 2) } ?: Modifier,
-                    )
+                    SocialText("Online profiles require a configured Sonora server and Discord login. Local rooms are available below.", 15.sp)
                 } else {
                     Column(morphState?.let { Modifier.reveal(it, row = 2) } ?: Modifier) {
+                        SocialText("Sign in with Discord on " + com.mochyy.mochymusic.BuildConfig.SONORA_SERVER_HOST, 14.sp)
                         DiscordCard(
                             connecting = account is SocialAccount.Connecting,
                             onClick = ::signIn,
                         )
-                        // for a phone that didn't come back from discord's page, the code it shows goes in here
-                        if (account !is SocialAccount.Connecting) {
-                            Spacer(Modifier.height(10.dp))
-                            SocialPill(
-                                text = stringResource(R.string.paste_token_title),
-                                icon = null,
-                                onClick = { menuState.showPasteTokenSheet { code -> viewModel.pasteCode(code) } },
-                            )
-                        }
                     }
                 }
                 val liveRoom = activeRoom
@@ -250,39 +237,6 @@ private fun DiscordCard(connecting: Boolean, onClick: () -> Unit, modifier: Modi
             Icon(painterResource(R.drawable.discord), contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp))
         }
         SocialText(stringResource(if (connecting) R.string.socials_connecting else R.string.socials_login_discord), 15.sp)
-    }
-}
-
-@Composable
-private fun SocialForkCard(onGetOfficial: () -> Unit, modifier: Modifier = Modifier) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(Color(0xFF232325))
-            .padding(20.dp),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.warning),
-                contentDescription = null,
-                tint = TogetherColors.Warning,
-                modifier = Modifier.size(28.dp),
-            )
-            SocialText(stringResource(R.string.socials_fork_title), 18.sp, weight = FontWeight.Bold)
-        }
-        SocialText(stringResource(R.string.socials_unofficial), 13.sp, color = Color(0xFFB4B4BA), weight = FontWeight.Medium, maxLines = 3)
-        SocialPill(
-            text = stringResource(R.string.socials_get_official),
-            onClick = onGetOfficial,
-            icon = null,
-            color = Color.White,
-            ink = Color.Black,
-        )
     }
 }
 

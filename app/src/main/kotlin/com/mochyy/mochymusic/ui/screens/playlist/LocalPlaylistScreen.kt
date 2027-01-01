@@ -499,7 +499,8 @@ fun LocalPlaylistScreen(
     }
 
     val inviteCollaborator: (() -> Unit)? = playlist?.playlist?.takeIf {
-        it.browseId == null && it.remoteRole != com.mochyy.mochymusic.social.SharedPlaylists.Follower
+        com.mochyy.mochymusic.social.SocialServer.enabled && it.browseId == null &&
+                (it.remoteRole == null || it.remoteRole == com.mochyy.mochymusic.social.SharedPlaylists.Owner)
     }?.let {
         {
             menuState.showInviteCollaboratorSheet(
@@ -747,7 +748,7 @@ fun LocalPlaylistScreen(
                             )
                         },
                     )
-                    if (!isMixItMode && !inSelectMode && currentPlaylist.playlist.browseId == null) {
+                    if (com.mochyy.mochymusic.social.SocialServer.enabled && !isMixItMode && !inSelectMode && currentPlaylist.playlist.browseId == null) {
                         CollaborationCard(
                             members = members.map { it.name to it.handle },
                             shared = remoteId != null,
