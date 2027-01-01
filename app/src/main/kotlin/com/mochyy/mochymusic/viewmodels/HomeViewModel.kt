@@ -108,6 +108,8 @@ class HomeViewModel @Inject constructor(
     val syncUtils: SyncUtils,
     musicImportService: com.mochyy.mochymusic.importer.MusicImportService,
 ) : ViewModel() {
+    private val libraryChanges = com.mochyy.mochymusic.importer.YouTubeSessions.libraryChanges
+    private val libraryVersion = libraryChanges.value
     private val homeFeedCache = HomeFeedCache(context)
 
     val isRefreshing = MutableStateFlow(false)
@@ -1041,7 +1043,7 @@ class HomeViewModel @Inject constructor(
 
         if (fromHome.isNotEmpty()) {
             userRecommendedSongs.value = fromHome
-            UserRecommendationsCache.songs.value = fromHome
+            if (libraryVersion == libraryChanges.value) UserRecommendationsCache.songs.value = fromHome
         }
     }
 
@@ -1108,7 +1110,7 @@ class HomeViewModel @Inject constructor(
                 loadServiceHomePhase()
             } else if (!offlineMode && hasCatalog && homeUsesCatalog()) {
                 // set the cookie here rather than trusting the account collector to have run first, when it lost that race the account playlists were silently skipped
-                context.dataStore.get(InnerTubeCookieKey, "").takeIf { it.isNotEmpty() }?.let { CatalogBackend.cookie = it }
+                context.dataStore.get(InnerTubeCookieKey, "").takeIf { it.isNotEmpty() && libraryVersion == libraryChanges.value }?.let { CatalogBackend.cookie = it }
                 loadNetworkDataPhase()
             } else {
                 // home unplugged or without the catalog in its stack: an earlier feed shown from the cache goes too
@@ -1525,6 +1527,7 @@ class HomeViewModel @Inject constructor(
                 .map { Triple(it[InnerTubeCookieKey], it[PageIdKey], it[AuthUserKey]) }
                 .distinctUntilChanged()
                 .collectLatest { (cookie, _, _) ->
+                    if (libraryVersion != libraryChanges.value) return@collectLatest
                     val signedInLater = !isFirstCookie
                     // the same login moved onto another channel, whose home and playlists are its own
                     val switchedAccount = signedInLater && !cookie.isNullOrEmpty() && cookie == lastCookie

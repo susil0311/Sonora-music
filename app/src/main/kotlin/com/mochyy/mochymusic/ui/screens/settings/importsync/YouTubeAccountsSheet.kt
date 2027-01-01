@@ -115,23 +115,10 @@ private fun ColumnScope.YouTubeAccountsList(viewModel: ImportSyncViewModel, onSw
         val live by viewModel.liveSyncState.collectAsState()
         var removing by remember { mutableStateOf<String?>(null) }
         var opening by remember { mutableStateOf<String?>(null) }
-        var confirmLibrary by remember { mutableStateOf(false) }
         val busy = switching != null || opening != null || sync.running ||
             live.overallStatus is com.mochyy.mochymusic.utils.SyncStatus.Syncing
-        Text(if (sync.running) "Wait for sync to finish" else "Switching keeps playback and this library open. Automatic sync pauses when using another library.",
+        Text(if (sync.running) "Wait for sync to finish" else "Switching opens that account’s library. Your music and queue keep playing.",
             color = Onb.Muted, fontSize = 13.sp)
-        if (!YouTubeSessions.usingOwnLibrary() && saved.any { it.active }) {
-            Text(if (confirmLibrary) "Restart and stop playback to open this account’s library" else "Open this account’s separate library",
-                color = Color.White, fontSize = 14.sp,
-                modifier = Modifier.clickable(enabled = !busy) {
-                    if (!confirmLibrary) confirmLibrary = true else scope.launch {
-                        runCatching { YouTubeSessions.openOwnLibrary(context) }.onFailure {
-                            confirmLibrary = false
-                            android.widget.Toast.makeText(context, R.string.yt_login_failed, 0).show()
-                        }
-                    }
-                }.padding(vertical = 12.dp))
-        }
         Column(
             Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp),

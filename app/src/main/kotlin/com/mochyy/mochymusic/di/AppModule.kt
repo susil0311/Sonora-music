@@ -36,24 +36,25 @@ object AppModule {
 
     @Singleton
     @Provides
-    fun provideDao(
-        database: InternalDatabase,
-    ) = database.dao
+    fun provideDao(database: MusicDatabase): com.mochyy.mochymusic.db.DatabaseDao = database
 
-    @Singleton
     @Provides
-    fun provideInternalDatabase(
-        @ApplicationContext context: Context,
-    ): InternalDatabase = Room
-        // on a tv each profile has its own library; everywhere else this is the one database
-        .databaseBuilder(context, InternalDatabase::class.java, com.mochyy.mochymusic.link.tv.TvProfiles.databaseName(context))
+    fun provideInternalDatabase(database: MusicDatabase): InternalDatabase = database.currentRoom()
+
+    private val transactions by lazy { java.util.concurrent.Executors.newFixedThreadPool(2) }
+    private val queries by lazy { java.util.concurrent.Executors.newFixedThreadPool(4) }
+
+    @OptIn(androidx.room.ExperimentalRoomApi::class)
+    private fun openLibrary(context: Context, name: String): InternalDatabase = Room
+        .databaseBuilder(context, InternalDatabase::class.java, name)
+        .setAutoCloseTimeout(5L, java.util.concurrent.TimeUnit.MINUTES)
         // the one list in the music database file, this copy used to be its own and stopped at 35 to 36 so every later version reached the phone as no migration path and all tables were dropped
         .addMigrations(*com.mochyy.mochymusic.db.AllMigrations)
         // Never erase a library when an upgrade path is unavailable.
         .setJournalMode(androidx.room.RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
         // four query threads match wal readers so home, player, and lyrics queries never queue behind each other
-        .setTransactionExecutor(java.util.concurrent.Executors.newFixedThreadPool(2))
-        .setQueryExecutor(java.util.concurrent.Executors.newFixedThreadPool(4))
+        .setTransactionExecutor(transactions)
+        .setQueryExecutor(queries)
         .addCallback(object : androidx.room.RoomDatabase.Callback() {
             override fun onOpen(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 super.onOpen(db)
@@ -71,9 +72,10 @@ object AppModule {
 
     @Singleton
     @Provides
-    fun provideDatabase(
-        internalDatabase: InternalDatabase,
-    ): MusicDatabase = MusicDatabase(internalDatabase)
+    fun provideDatabase(@ApplicationContext context: Context): MusicDatabase {
+        val name = com.mochyy.mochymusic.link.tv.TvProfiles.databaseName(context)
+        return MusicDatabase(com.mochyy.mochymusic.db.AccountLibraries(name) { openLibrary(context, it) })
+    }
 
     @Singleton
     @Provides

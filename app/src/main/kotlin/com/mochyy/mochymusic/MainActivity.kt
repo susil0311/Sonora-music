@@ -754,6 +754,22 @@ class MainActivity : ComponentActivity() {
                 val queryState = rememberSaveable(stateSaver = TextFieldValue.Saver) {
                     mutableStateOf(TextFieldValue())
                 }
+                // Drop account-owned back stack entries and their view models.
+                // Keep the activity, service binding, player and queue intact.
+                val libraryChanges = com.mochyy.mochymusic.importer.YouTubeSessions.libraryChanges
+                val initialLibrary = remember(navController) { libraryChanges.value }
+                LaunchedEffect(navController) {
+                    var last = initialLibrary
+                    libraryChanges.collect { version ->
+                        if (version != last) {
+                            last = version
+                            queryState.value = TextFieldValue()
+                            navController.navigate(Screens.Home.route) {
+                                popUpTo(navController.graph.id) { inclusive = true }
+                            }
+                        }
+                    }
+                }
                 val onQueryChange: (TextFieldValue) -> Unit = remember(queryState) { { queryState.value = it } }
 
                 val onSearch: (String) -> Unit = remember {

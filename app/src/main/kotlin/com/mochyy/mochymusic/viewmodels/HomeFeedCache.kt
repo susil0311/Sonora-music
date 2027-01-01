@@ -14,7 +14,8 @@ import java.io.File
 // stores each feed payload in its own cache file instead of SharedPreferences so megabytes of json aren't pinned in heap forever
 class HomeFeedCache(context: Context) {
     private val appContext = context.applicationContext
-    private val dir = File(appContext.cacheDir, com.mochyy.mochymusic.importer.YouTubeSessions.scoped("home_feed")).apply { mkdirs() }
+    private val sessions = com.mochyy.mochymusic.importer.YouTubeSessions
+    private val dir = File(appContext.cacheDir, sessions.scoped("home_feed")).apply { mkdirs() }
     private val json = Json { ignoreUnknownKeys = true }
 
     fun loadHomePage(): HomePage? = load(KEY_HOME_PAGE)
@@ -52,6 +53,7 @@ class HomeFeedCache(context: Context) {
 
     private inline fun <reified T> save(key: String, value: T) {
         try {
+            if (dir.name != sessions.scoped("home_feed")) return
             val encoded = json.encodeToString(value)
             val tmp = File(dir, "$key.json.tmp")
             val target = File(dir, "$key.json")

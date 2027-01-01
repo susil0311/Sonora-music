@@ -6,7 +6,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import androidx.datastore.preferences.core.*
 import com.mochyy.mochymusic.constants.*
-import com.mochyy.mochymusic.importer.transfer.TransferRestore
+import com.mochyy.mochymusic.utils.SyncUtils
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import com.mochyy.mochymusic.module.catalog.*
 import com.mochyy.mochymusic.utils.dataStore
 import kotlinx.coroutines.Dispatchers
@@ -31,9 +34,12 @@ internal object YouTubeSessions {
     val key = stringPreferencesKey("sonoraYouTubeSessions")
     private const val Original = "original"
     private val switching = Mutex()
+    private val changes = MutableStateFlow(0L)
+    val libraryChanges = changes.asStateFlow()
     @Volatile private var slot = Original
     @Volatile private var library = Original
-    fun database(name: String): String = if (library == Original) name else name + "_" + library
+    private fun databaseFor(name: String, id: String) = if (id == Original) name else name + "_" + id
+    fun database(name: String): String = databaseFor(name, library)
     fun usingOwnLibrary(): Boolean = library == slot
     fun scoped(name: String): String = if (slot == Original) name else name + "_" + slot
     fun files(context: Context): File = if (slot == Original) context.filesDir
@@ -107,32 +113,35 @@ internal object YouTubeSessions {
         p[key] = root.toString()
     }
 
-    // Room and the playback service stay bound to the open library. Only the
-    // channel's session, cursors and pending sync files change on a normal tap.
+    // Open and migrate the destination before committing the new identity.
+    // The UI that initiated the switch may disappear once preferences change.
     private suspend fun stage(context: Context, choose: (JSONObject, JSONObject) -> String) = switching.withLock {
-        var target = slot
-        val prefs = context.dataStore.edit { p ->
-            val root = registry(p)
-            check(!root.has("pending"))
-            target = choose(root, snapshot(p, root))
-            root.put("library", library)
-            activate(p, root, target)
-            com.mochyy.mochymusic.playback.YouTubePlayReporter.clearSentPlays()
-            if (target != library) p[YtSyncHoldKey] = true
+        val app = context.applicationContext
+        val sync = checkNotNull(SyncUtils.from(app))
+        withContext(Dispatchers.IO + NonCancellable) {
+            sync.changeLibrary { database ->
+                var target = slot
+                var prepared = database.currentRoom()
+                val prefs = app.dataStore.edit { p ->
+                    val root = registry(p)
+                    check(!root.has("pending"))
+                    target = validSlot(choose(root, snapshot(p, root)))
+                    check(com.mochyy.mochymusic.link.tv.TvProfiles.active() == null)
+                    val base = com.mochyy.mochymusic.db.InternalDatabase.DB_NAME
+                    prepared = database.prepareLibrary(databaseFor(base, target))
+                    root.put("library", target)
+                    activate(p, root, target)
+                }
+                slot = target
+                library = target
+                CatalogBackend.applyAccount(prefs)
+                com.mochyy.mochymusic.playback.YouTubePlayReporter.clearSentPlays()
+                com.mochyy.mochymusic.viewmodels.UserRecommendationsCache.songs.value = emptyList()
+                database.useLibrary(prepared)
+                changes.value++
+                prefs[LastFullSyncKey] ?: 0L
+            }
         }
-        slot = target
-        CatalogBackend.applyAccount(prefs)
-    }
-
-    suspend fun openOwnLibrary(context: Context) = switching.withLock {
-        context.dataStore.edit { p ->
-            val root = registry(p)
-            check(!root.has("pending") && slot != library && root.active() == slot)
-            snapshot(p, root)
-            root.put("pending", slot)
-            p[key] = root.toString()
-        }
-        withContext(Dispatchers.Main) { TransferRestore.restartToFinish(context.applicationContext) }
     }
 
     suspend fun select(context: Context, id: String) = stage(context) { _, _ -> id }
@@ -268,8 +277,15 @@ internal object YouTubeSessions {
         val root = registry(context.dataStore.data.first())
         slot = root.active()
         library = validSlot(root.optString("library", slot))
-        if (!root.has("pending")) return
-        val target = validSlot(root.getString("pending"))
+        // Older versions could keep the previous library open with a temporary
+        // sync hold. Recover the selected row's own preferences on first launch.
+        if (!root.has("pending") && library == slot) return
+        val target = validSlot(root.optString("pending", slot))
+        if (!root.has("pending") && root.rows().optJSONObject(target) == null) {
+            context.dataStore.edit { it[key] = root.put("library", slot).toString() }
+            library = slot
+            return
+        }
         context.dataStore.edit { p ->
             val data = registry(p)
             data.put("library", target)

@@ -149,8 +149,21 @@ class SyncUtils @Inject constructor(
     private val syncJob = SupervisorJob()
     private val syncScope = CoroutineScope(Dispatchers.IO + syncJob + exceptionHandler)
 
-    private val syncChannel = Channel<SyncOperation>(Channel.BUFFERED)
-    private val queuedOps = ConcurrentHashMap.newKeySet<SyncOperation>()
+    private data class Queued(val generation: Long, val operation: SyncOperation)
+    @Volatile private var generation = 0L
+    private val syncChannel = Channel<Queued>(Channel.BUFFERED)
+    private val queuedOps = ConcurrentHashMap.newKeySet<Queued>()
+    private val dispatchMutex = Mutex()
+    private val manualMutex = Mutex()
+
+    internal val libraryGeneration get() = generation
+
+    internal suspend fun <T> manualLibraryTask(expected: Long, block: suspend () -> T): T {
+        return manualMutex.withLock {
+            if (expected != generation) throw CancellationException("Library changed")
+            block()
+        }
+    }
     private val lastSectionSyncAt = ConcurrentHashMap<String, Long>()
     private val syncMutex = Mutex()
     private val playlistMutationMutex = Mutex()
@@ -222,14 +235,19 @@ class SyncUtils @Inject constructor(
 
     private fun startProcessingQueue() {
         processingJob = syncScope.launch {
-            for (operation in syncChannel) {
-                queuedOps.remove(operation)
+            for (queued in syncChannel) {
+                val operation = queued.operation
+                if (operation !is SyncOperation.FullSync) queuedOps.remove(queued)
                 try {
-                    processOperation(operation)
+                    dispatchMutex.withLock {
+                        if (queued.generation == generation) processOperation(operation)
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     Timber.e(e, "Error processing sync operation: $operation")
+                } finally {
+                    if (operation is SyncOperation.FullSync) queuedOps.remove(queued)
                 }
             }
         }
@@ -237,9 +255,33 @@ class SyncUtils @Inject constructor(
 
     private fun enqueue(operation: SyncOperation) {
         // LikeSong carries distinct payloads and always runs; deduplicate identical pull/flush ops
-        if (operation !is SyncOperation.LikeSong && !queuedOps.add(operation)) return
+        val queued = Queued(generation, operation)
+        if (operation !is SyncOperation.LikeSong && !queuedOps.add(queued)) return
         syncScope.launch {
-            syncChannel.send(operation)
+            syncChannel.send(queued)
+        }
+    }
+
+    // Same lock order as a full pull. Do not publish a new session while
+    // an old response can still write to Room or acknowledge a pending edit.
+    internal suspend fun changeLibrary(change: suspend (MusicDatabase) -> Long) {
+        manualMutex.withLock {
+            dispatchMutex.withLock {
+                syncMutex.withLock {
+                    playlistMutationMutex.withLock {
+                        serviceSyncEngine.betweenLibrarySyncs {
+                            val lastSync = change(database)
+                            generation++
+                            lastSectionSyncAt.clear()
+                            _syncState.value = SyncState(lastSyncedAtSec = lastSync)
+                        }
+                    }
+                }
+            }
+        }
+        val expected = generation
+        syncScope.launch {
+            if (context.isSyncEnabled() && expected == generation) enqueue(SyncOperation.FullSync)
         }
     }
 
@@ -425,8 +467,10 @@ class SyncUtils @Inject constructor(
         if (browseId != null) {
             PendingYouTubePlaylists.addDelete(context, browseId, playlist.isEditable, playlist.id)
         }
+        val expectedLibrary = generation
         syncScope.launch {
             playlistMutationMutex.withLock {
+                if (expectedLibrary != generation) return@withLock
                 runCatching {
                     database.withTransaction {
                         deleteImportedPlaylist(playlist.id)
@@ -453,8 +497,10 @@ class SyncUtils @Inject constructor(
     fun renameSyncedPlaylist(playlistId: String, browseId: String?, isEditable: Boolean, newName: String) {
         if (browseId == null || !isEditable) return
         PendingYouTubePlaylists.addRename(context, playlistId, browseId, newName)
+        val expectedLibrary = generation
         syncScope.launch {
             playlistMutationMutex.withLock {
+                if (expectedLibrary != generation) return@withLock
                 if (!isLoggedIn() || !ensureCatalogReady() || !context.isInternetConnected()) return@withLock
                 if (withRetryResult(maxRetries = 2) { CatalogBackend.renamePlaylist(browseId, newName) }.isSuccess) {
                     PendingYouTubePlaylists.confirmRename(context, browseId)
@@ -468,8 +514,10 @@ class SyncUtils @Inject constructor(
     fun reorderSyncedPlaylist(playlistId: String, browseId: String?, setVideoId: String, successorSetVideoId: String?) {
         if (browseId == null) return
         PendingYouTubePlaylists.addReorder(context, playlistId, browseId, setVideoId, successorSetVideoId)
+        val expectedLibrary = generation
         syncScope.launch {
             playlistMutationMutex.withLock {
+                if (expectedLibrary != generation) return@withLock
                 if (!isLoggedIn() || !ensureCatalogReady() || !context.isInternetConnected()) return@withLock
                 if (withRetryResult(maxRetries = 2) {
                         CatalogBackend.moveSongPlaylist(browseId, setVideoId, successorSetVideoId)
@@ -492,8 +540,10 @@ class SyncUtils @Inject constructor(
         if (nonLocalIds.isEmpty()) return
         PlaylistAddedHere.add(context, playlistId, nonLocalIds)
         PendingYouTubePlaylists.invalidateFingerprint(context, browseId)
+        val expectedLibrary = generation
         syncScope.launch {
             playlistMutationMutex.withLock {
+                if (expectedLibrary != generation) return@withLock
                 if (!isLoggedIn() || !ensureCatalogReady() || !context.isInternetConnected()) return@withLock
                 val actualNonLocal = runCatching {
                     database.getSongsByIds(nonLocalIds)
@@ -537,8 +587,10 @@ class SyncUtils @Inject constructor(
         if (remoteOnly.isEmpty()) return
         PlaylistAddedHere.addRemoval(context, playlistId, remoteOnly.map { it.first })
         PendingYouTubePlaylists.invalidateFingerprint(context, browseId)
+        val expectedLibrary = generation
         syncScope.launch {
             playlistMutationMutex.withLock {
+                if (expectedLibrary != generation) return@withLock
                 if (!isLoggedIn() || !ensureCatalogReady() || !context.isInternetConnected()) return@withLock
                 var localMapIndex: Map<String, ArrayDeque<String>>? = null
                 var remoteIndex: Map<String, ArrayDeque<String>>? = null

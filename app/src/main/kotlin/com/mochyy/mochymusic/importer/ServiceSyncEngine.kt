@@ -92,6 +92,14 @@ class ServiceSyncEngine @Inject constructor(
     private val perServiceMutex = ConcurrentHashMap<String, Mutex>()
     private val lastAutoSyncMs = ConcurrentHashMap<String, Long>()
 
+    internal suspend fun <T> betweenLibrarySyncs(change: suspend () -> T): T {
+        val locks = SupportedServices.map { mutexFor(it) }
+        suspend fun enter(index: Int): T =
+            if (index == locks.size) change()
+            else locks[index].withLock { enter(index + 1) }
+        return enter(0)
+    }
+
     private val _status = MutableStateFlow<Map<String, ServiceSyncStatus>>(emptyMap())
     val status: StateFlow<Map<String, ServiceSyncStatus>> = _status.asStateFlow()
 

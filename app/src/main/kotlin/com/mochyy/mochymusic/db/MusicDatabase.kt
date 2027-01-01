@@ -56,14 +56,25 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.Date
 
-class MusicDatabase(
-    private val delegate: InternalDatabase,
-) : DatabaseDao by delegate.dao {
+class MusicDatabase private constructor(
+    private val fixed: InternalDatabase?,
+    private val libraries: AccountLibraries?,
+    dao: DatabaseDao,
+) : DatabaseDao by dao {
+    constructor(delegate: InternalDatabase) : this(delegate, null, delegate.dao)
+    internal constructor(libraries: AccountLibraries) : this(null, libraries, libraries.dao)
+
+    private val delegate: InternalDatabase get() = fixed ?: checkNotNull(libraries).current
+    internal fun currentRoom() = delegate
+    internal fun prepareLibrary(name: String) = checkNotNull(libraries).prepare(name)
+    internal fun useLibrary(room: InternalDatabase) = checkNotNull(libraries).activate(room)
+
     val speedDialDao: SpeedDialDao
-        get() = delegate.speedDialDao
+        get() = libraries?.speedDial ?: delegate.speedDialDao
 
     // pins an item and evicts the oldest pin first if that would pass the cap, the one place pins are created since the cap only holds with a single entry point
     suspend fun pinToSpeedDial(item: com.mochyy.mochymusic.db.entities.SpeedDialItem) {
+        val speedDialDao = delegate.speedDialDao
         if (speedDialDao.count() >= SpeedDialDao.MaxPinned) {
             speedDialDao.oldest()?.let { speedDialDao.delete(it.id) }
         }
@@ -84,25 +95,26 @@ class MusicDatabase(
         get() = delegate.openHelper
 
     fun query(block: MusicDatabase.() -> Unit) =
-        with(delegate) {
-            queryExecutor.execute {
-                block(this@MusicDatabase)
+        delegate.let { room ->
+            room.queryExecutor.execute {
+                block(MusicDatabase(room))
             }
         }
 
     fun transaction(block: MusicDatabase.() -> Unit) =
-        with(delegate) {
-            transactionExecutor.execute {
-                runInTransaction {
-                    block(this@MusicDatabase)
+        delegate.let { room ->
+            room.transactionExecutor.execute {
+                room.runInTransaction {
+                    block(MusicDatabase(room))
                 }
             }
         }
 
     // use room suspending transaction instead of blocking an io thread
     suspend fun withTransaction(block: suspend MusicDatabase.() -> Unit) {
-        delegate.roomWithTransaction {
-            block(this@MusicDatabase)
+        val room = delegate
+        room.roomWithTransaction {
+            block(MusicDatabase(room))
         }
     }
 

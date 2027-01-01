@@ -177,10 +177,11 @@ class YouTubeSyncManager @Inject constructor(
     private fun launchTask(label: String, block: suspend () -> String) {
         if (job?.isActive == true) return
         _state.value = _state.value.copy(running = true, label = label, message = null)
+        val expected = syncUtils.libraryGeneration
         job = scope.launch {
             var message: String? = null
             try {
-                message = block()
+                message = syncUtils.manualLibraryTask(expected, block)
             } catch (e: CancellationException) {
                 message = context.getString(R.string.import_progress_status_stopped)
                 throw e
