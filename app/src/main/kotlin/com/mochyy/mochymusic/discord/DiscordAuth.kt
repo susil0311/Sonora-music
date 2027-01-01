@@ -65,6 +65,8 @@ class DiscordAuth @Inject constructor(
     private val _login = MutableStateFlow<DiscordLogin>(DiscordLogin.Idle)
     val login: StateFlow<DiscordLogin> = _login.asStateFlow()
 
+    private val _completed = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    internal val completed: Flow<Unit> = _completed
     val isConfigured: Boolean get() = ClientId.isNotBlank()
 
     val signedIn: Flow<Boolean> = context.dataStore.data
@@ -98,6 +100,8 @@ class DiscordAuth @Inject constructor(
 
     /** For [DiscordLoginActivity], which closes straight away while this carries on. */
     fun handleRedirect(redirect: Uri) {
+        if (!isConfigured || redirect.scheme != "discord-$ClientId" ||
+            redirect.authority != null || redirect.path != "/authorize/callback") return
         scope.launch { finish(redirect) }
     }
 
@@ -150,11 +154,12 @@ class DiscordAuth @Inject constructor(
                     "code_verifier" to verifier,
                 ),
             )
-            check(reply.ok) { "token exchange failed: HTTP ${reply.code} ${reply.body.take(200)}" }
+            check(reply.ok) { "token exchange failed: HTTP ${reply.code}" }
             val token = saveTokens(reply.body)
             val profile = DiscordProfile.fetch(token)
             context.dataStore.edit { it[DiscordProfileKey] = profile.toJson() }
             _login.value = DiscordLogin.Idle
+            _completed.emit(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

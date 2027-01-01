@@ -27,9 +27,10 @@ class CommunityTest(unittest.IsolatedAsyncioTestCase):
         return (await self.call("POST", "auth/discord", accessToken=name))["session"]
 
     async def test_profile(self):
-        await self.call("PUT", "me/time", self.a, allMs=500)
+        await self.call("PUT", "me/time", self.a, 403, allMs=500)
         self.assertTrue((await self.call("GET", "users/alice"))["hidden"])
         await self.call("PATCH", "me", self.a, **{"private": False, "showTime": True})
+        await self.call("PUT", "me/time", self.a, allMs=500)
         await self.call("POST", "users/alice/follow", self.b)
         p = await self.call("GET", "users/alice", self.b)
         self.assertEqual(p["followers"], 1)
@@ -104,3 +105,40 @@ class CommunityTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(after["tracks"][1]["entryId"], "1")
         await self.call("DELETE", "me", self.a)
         await self.call("GET", path, self.b, 404)
+
+    async def test_disable_time_clears_previous_totals(self):
+        await self.call("PATCH", "me", self.a, showTime=True)
+        await self.call("PUT", "me/time", self.a, allMs=700)
+        await self.call("PATCH", "me", self.a, showTime=False)
+        await self.call("PUT", "me/time", self.a, 403, allMs=800)
+        self.assertIsNone((await self.call("GET", "me", self.a)).get("time"))
+        await self.call("PATCH", "me", self.a, showTime=True)
+        self.assertIsNone((await self.call("GET", "me", self.a)).get("time"))
+
+    async def test_rooms_without_discord(self):
+        app = create("https://example.org", ":memory:", password="example")
+        async with TestClient(TestServer(app)) as client:
+            async with client.get("/l2g/health") as response:
+                self.assertFalse((await response.json())["socialsConfigured"])
+            async with client.post("/l2g/auth/discord", json={"accessToken": "dummy"}) as response:
+                self.assertEqual(response.status, 401)
+            async with client.post("/l2g/rooms", headers={"X-Room-Password":"example"},
+                                   json={"size":2}) as response:
+                self.assertEqual(response.status, 200)
+
+    async def test_oauth_application_binding(self):
+        from unittest.mock import AsyncMock, MagicMock, patch
+        from service import discord, Failure
+        response = MagicMock(status=200)
+        response.json = AsyncMock(return_value={"application":{"id":"123"}, "scopes":["identify"],
+                                                "user":{"id":"456","username":"listener"}})
+        with patch("service.aiohttp.ClientSession") as factory:
+            client = factory.return_value.__aenter__.return_value
+            client.get = MagicMock()
+            client.get.return_value.__aenter__.return_value = response
+            self.assertEqual((await discord("dummy", "123"))["id"], "456")
+            with self.assertRaises(Failure):
+                await discord("dummy", "999")
+            response.json.return_value["scopes"] = []
+            with self.assertRaises(Failure):
+                await discord("dummy", "123")

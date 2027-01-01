@@ -191,7 +191,9 @@ private fun SocialsLanding(
                     SocialText("Online profiles require a configured Sonora server and Discord login. Local rooms are available below.", 15.sp)
                 } else {
                     Column(morphState?.let { Modifier.reveal(it, row = 2) } ?: Modifier) {
-                        SocialText("Sign in with Discord on " + com.mochyy.mochymusic.BuildConfig.SONORA_SERVER_HOST, 14.sp)
+                        SocialText("Discord verifies your profile on " + com.mochyy.mochymusic.BuildConfig.SONORA_SERVER_HOST +
+                            ". Sign in to follow people and edit shared playlists. Rooms work without an account.",
+                            14.sp, modifier = Modifier.padding(bottom = 12.dp))
                         DiscordCard(
                             connecting = account is SocialAccount.Connecting,
                             onClick = ::signIn,

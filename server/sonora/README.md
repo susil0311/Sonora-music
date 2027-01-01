@@ -37,3 +37,18 @@ Rooms accept two to six participants. Host controls cover playback, queue previe
 ## Run tests
 
 With Python 3.12 in a virtual environment, install with `python -m pip install -r requirements.txt` and run `python -m unittest -v`. Tests use loopback, an in-memory database and a fake identity verifier. They do not contact Discord or run an Android build. Verify real OAuth, App Links, background playback, invite links, two-device room timing and account deletion on a staging host before release.
+
+## Choose what to enable
+
+For room hosting alone, leave DISCORD_CLIENT_ID blank on both sides. Participants need the room password and code. They can also use LAN rooms without deploying the service. YouTube login, the local player and lyrics work independently of Discord.
+
+With Discord configured, signing in creates an identity for profiles, following, playlist ownership and invitations. The client requests the identify scope. Listening totals stay on device until sharing is enabled. Turning the setting off removes totals from the active database. Existing backups follow the operator's retention policy.
+
+From the Python environment used for tests, check a deployed host with:
+
+```sh
+python check_deployment.py https://community.example.org
+python check_deployment.py https://community.example.org --socials --app-id moe.susil.sonora
+```
+
+The second command also checks for social configuration and a syntactically valid Android association. Neither command sends a token, creates a room or proves a real Discord login succeeds.

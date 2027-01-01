@@ -182,7 +182,7 @@ class Room:
             raise ValueError("unknown")
 
 
-def install(app, origin, password, clean):
+def install(app, origin, password, clean, socials):
     rooms = {}
 
     def allowed(value):
@@ -197,7 +197,7 @@ def install(app, origin, password, clean):
 
     async def health(req):
         reap()
-        return web.json_response(dict(name="Sonora", protocol=1, maxRoomSize=6, needsPassword=bool(password)))
+        return web.json_response(dict(name="Sonora", protocol=1, socialsConfigured=socials, maxRoomSize=6, needsPassword=bool(password)))
 
     async def room(req):
         reap()

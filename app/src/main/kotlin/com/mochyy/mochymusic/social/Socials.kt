@@ -76,8 +76,8 @@ class Socials @Inject constructor(
 
     init {
         scope.launch {
-            discord.signedIn.collect { signedIn ->
-                if (signedIn && connectAfterDiscord) {
+            discord.completed.collect {
+                if (connectAfterDiscord) {
                     connectAfterDiscord = false
                     connect()
                 }
@@ -125,7 +125,7 @@ class Socials @Inject constructor(
 
     /** Back from the browser without finishing; the page goes back to its button. */
     fun cancelDiscordWait() {
-        if (!connectAfterDiscord) return
+        if (!connectAfterDiscord || discord.login.value == DiscordLogin.Finishing) return
         connectAfterDiscord = false
         discord.cancelWaiting()
         if (_account.value == SocialAccount.Connecting) _account.value = cachedAccount()
@@ -152,16 +152,8 @@ class Socials @Inject constructor(
         when (reply) {
             is SocialReply.Ok -> {
                 reply.value.session?.let(::saveSession)
-                var me = reply.value.me
-                // logging into discord replaces any old local picture across the whole app with the discord avatar
-                if (me.settings?.hideAvatar == true) {
-                    val unhidden = api.editMe(session ?: reply.value.session.orEmpty(), buildJsonObject { put("hideAvatar", false) })
-                    if (unhidden is SocialReply.Ok) me = unhidden.value
-                }
-                val discordAvatar = me.avatar ?: discord.profile.first()?.avatarUrl
-                if (!discordAvatar.isNullOrBlank()) {
-                    ProfileStore.setRemotePhoto(context, discordAvatar)
-                }
+                val me = reply.value.me
+                if (me.settings?.hideAvatar != true) syncAppAvatarFromDiscord(me.avatar)
                 lastMeRefreshAt = System.currentTimeMillis()
                 remember(me, reply.value.member, reply.value.memberScope)
                 scope.launch { pushListeningTime(force = true) }
@@ -207,9 +199,13 @@ class Socials @Inject constructor(
     suspend fun edit(changes: JsonObject): SocialReply<SocialProfile> {
         val current = session ?: return SignedOutReply
         val reply = api.editMe(current, changes)
-        if (reply is SocialReply.Ok) {
+        if (reply is SocialReply.Ok && current == session) {
             val signedIn = _account.value as? SocialAccount.SignedIn
             remember(reply.value, signedIn?.member ?: false, signedIn?.memberScope ?: true)
+            if (signedIn?.me?.settings?.showTime != reply.value.settings?.showTime) {
+                prefs.edit { remove(TimeSentKey) }
+                if (reply.value.settings?.showTime == true) scope.launch { pushListeningTime(force = true) }
+            }
         }
         return reply
     }
@@ -281,9 +277,10 @@ class Socials @Inject constructor(
         if (session != null) scope.launch { pushListeningTime(force = false) }
     }
 
-    // rounds to whole minutes and bundles week, month, past years and hideAvatar in one d1 write
+    // rounds to whole minutes and bundles week, month, past years in one update
     private suspend fun pushListeningTime(force: Boolean) = pushing.withLock {
         val current = session ?: return@withLock
+        if ((_account.value as? SocialAccount.SignedIn)?.me?.settings?.showTime != true) return@withLock
         val now = System.currentTimeMillis()
         if (!force && now - prefs.getLong(TimeCheckedAtKey, 0) < HourMs) return@withLock
         prefs.edit { putLong(TimeCheckedAtKey, now) }
@@ -306,11 +303,12 @@ class Socials @Inject constructor(
                 if (ms > 0L) put(y.toString(), ms)
             }
         }
-        val hasLocal = ProfileStore.isLocalPhoto(context.dataStore.data.first()[ProfilePicUriKey])
         val yearsStamp = pastYears.entries.joinToString(",") { "${it.key}:${it.value}" }
-        val stamp = "$allMs|$yearMs|$year|$monthMs|$weekMs|$yearsStamp|$hasLocal"
-        if (stamp != prefs.getString(TimeSentKey, null) &&
-            api.setListeningTime(current, allMs, yearMs, year, weekMs, monthMs, pastYears, hasLocal) is SocialReply.Ok
+        val stamp = "$allMs|$yearMs|$year|$monthMs|$weekMs|$yearsStamp"
+        if (current == session && (_account.value as? SocialAccount.SignedIn)?.me?.settings?.showTime == true &&
+            stamp != prefs.getString(TimeSentKey, null) &&
+            api.setListeningTime(current, allMs, yearMs, year, weekMs, monthMs, pastYears) is SocialReply.Ok && current == session &&
+            (_account.value as? SocialAccount.SignedIn)?.me?.settings?.showTime == true
         ) {
             prefs.edit { putString(TimeSentKey, stamp) }
             val signedIn = _account.value as? SocialAccount.SignedIn
@@ -324,8 +322,7 @@ class Socials @Inject constructor(
                     years = pastYears,
                     shown = signedIn.me.time?.shown ?: true,
                 )
-                val updatedSettings = signedIn.me.settings?.copy(hideAvatar = hasLocal)
-                remember(signedIn.me.copy(time = updatedTime, settings = updatedSettings), signedIn.member, signedIn.memberScope)
+                remember(signedIn.me.copy(time = updatedTime), signedIn.member, signedIn.memberScope)
             }
         }
     }

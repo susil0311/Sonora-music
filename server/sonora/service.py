@@ -203,7 +203,10 @@ class Community:
                     if k in data:
                         check(type(data[k]) is bool)
                         p["settings"][k] = data[k]
+                if not p["settings"]["showTime"]:
+                    p.pop("time", None)
             elif path == "me/time" and method == "PUT":
+                check(p["settings"]["showTime"], 403, "time_disabled")
                 p["time"] = {k: max(0, min(int(data[k]), 10**15)) for k in
                              ("allMs", "yearMs", "monthMs", "weekMs", "year") if k in data}
                 p["time"]["years"] = {k: min(10**15, max(0, int(v))) for k, v in data.get("years", {}).items() if re.fullmatch("[0-9]{4}", k)}
@@ -374,14 +377,14 @@ def create(origin, filename, client="", password="", verify=discord):
             return track(raw)
         except Failure as exc:
             raise ValueError("bad_track") from exc
-    rooms.install(app, origin, password, room_track)
+    rooms.install(app, origin, password, room_track, bool(client))
     app.router.add_route("*", "/l2g/{route:.*}", service.api)
 
     async def links(req):
         return web.Response(text="Open this link in Sonora to see the profile or playlist.")
     async def policy(req):
         return web.Response(text="Sonora uses Discord to verify identity. This host stores your profile, follows, "
-            "shared playlist metadata and submitted listening totals. Profiles start private. Room state is temporary. "
+            "shared playlist metadata and opt-in listening totals. Disabling time sharing removes stored totals. Profiles start private. Room state is temporary. "
             "Deleting your social profile removes owned playlists and follows. Contributions to other playlists remain.")
     async def assets(req):
         cert = os.getenv("APP_CERT_SHA256", "")
@@ -397,6 +400,10 @@ def create(origin, filename, client="", password="", verify=discord):
 
 if __name__ == "__main__":
     os.umask(0o077)
+    if os.getenv("DISCORD_CLIENT_ID") and not os.environ["DISCORD_CLIENT_ID"].isascii():
+        raise SystemExit("Expected a numeric Discord application ID")
+    if os.getenv("DISCORD_CLIENT_ID") and not os.environ["DISCORD_CLIENT_ID"].isdigit():
+        raise SystemExit("Expected a numeric Discord application ID")
     if len(os.environ.get("ROOM_PASSWORD", "").strip()) < 12:
         raise SystemExit("Set a private ROOM_PASSWORD of at least 12 characters.")
     web.run_app(create(os.environ["PUBLIC_ORIGIN"], os.getenv("DB_FILE", "sonora.db"),
