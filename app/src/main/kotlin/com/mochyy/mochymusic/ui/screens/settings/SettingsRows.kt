@@ -14,7 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -36,7 +36,7 @@ import com.mochyy.mochymusic.ui.theme.LookControls
 // a section's title (if it has one) and its grouped rows, left out whole when the search hides every row
 @Composable
 internal fun SettingsSection(title: String?, items: List<SettingsItem>) {
-    if (items.isEmpty()) return
+    if (items.none { it.isVisible != false }) return
     val look = LookControls.settings
     if (title != null && look != null) {
         LookSettingsHeader(look, title)
@@ -46,7 +46,7 @@ internal fun SettingsSection(title: String?, items: List<SettingsItem>) {
             fontFamily = InterFontFamily,
             fontWeight = FontWeight.Bold,
             fontSize = 15.sp,
-            color = Color.White,
+            color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.padding(bottom = 10.dp, start = 4.dp),
         )
     }
@@ -55,11 +55,19 @@ internal fun SettingsSection(title: String?, items: List<SettingsItem>) {
 }
 
 internal fun List<SettingsItem>.matching(query: String): List<SettingsItem> {
-    if (query.isBlank()) return this
-    return filter {
-        it.highlightKey?.contains(query, ignoreCase = true) == true ||
-            it.searchText?.contains(query, ignoreCase = true) == true ||
-            it.descriptionText?.contains(query, ignoreCase = true) == true
+    val term = query.trim()
+    if (term.isEmpty()) return this
+    return mapNotNull { item ->
+        if (item.isVisible == false) return@mapNotNull null
+        val matches = item.highlightKey?.contains(term, ignoreCase = true) == true ||
+            item.searchText?.contains(term, ignoreCase = true) == true ||
+            item.descriptionText?.contains(term, ignoreCase = true) == true
+        // Filtering may remove the parent. Never group its children under an unrelated result.
+        when {
+            !matches -> null
+            item.isSubOption -> item.copy(isSubOption = false)
+            else -> item
+        }
     }
 }
 
@@ -78,7 +86,7 @@ internal fun ValueTitle(title: String, value: String) {
             fontFamily = InterFontFamily,
             fontWeight = if (look == null) FontWeight.Bold else FontWeight.Normal,
             fontSize = (look?.valueSize ?: 13f).sp,
-            color = look?.let { LookControls.color(it.valueInk) } ?: Color.White.copy(alpha = 0.70f),
+            color = look?.let { LookControls.color(it.valueInk) } ?: MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.80f),
         )
     }
 }
@@ -147,7 +155,7 @@ private fun NextArrow() {
     Icon(
         painter = painterResource(R.drawable.navigate_next),
         contentDescription = null,
-        tint = Color.White.copy(alpha = 0.5f),
+        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
         modifier = Modifier.size(20.dp),
     )
 }

@@ -2,6 +2,8 @@ package com.mochyy.mochymusic.ui.component
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.scrollBy
+import com.mochyy.mochymusic.ui.utils.AppMotion
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,8 +46,9 @@ suspend fun SettingsScroll.reveal(target: LayoutCoordinates, density: Density) {
     val delta = target.positionInRoot().y - with(density) { clearTop.toPx() }
     val scroll = state
     if (scroll != null) {
-        scroll.animateScrollTo((scroll.value + delta).roundToInt().coerceIn(0, scroll.maxValue))
+        val destination = (scroll.value + delta).roundToInt().coerceIn(0, scroll.maxValue)
+        if (AppMotion.enabled) scroll.animateScrollTo(destination) else scroll.scrollTo(destination)
     } else {
-        lazyState?.animateScrollBy(delta)
+        if (AppMotion.enabled) lazyState?.animateScrollBy(delta) else lazyState?.scrollBy(delta)
     }
 }

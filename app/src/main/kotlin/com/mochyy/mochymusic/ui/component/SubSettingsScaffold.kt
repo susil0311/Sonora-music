@@ -236,6 +236,10 @@ private fun androidx.compose.foundation.layout.BoxScope.SubSettingsHeaderChrome(
     titleBadge: (@Composable () -> Unit)?,
 ) {
     val bar = LookControls.settings?.bar
+    val pageColor = MaterialTheme.colorScheme.background
+    val headerInk = LookTheme.ink ?: MaterialTheme.colorScheme.onBackground
+    val buttonInk = bar?.let { LookControls.color(it.buttonInk) } ?: LookTheme.ink ?: MaterialTheme.colorScheme.onSurfaceVariant
+    val buttonFill = MaterialTheme.colorScheme.surfaceVariant
     val backSize = bar?.button ?: BackButtonSize
     // the look's small title size as a share of its big one, the way mochy's shrinks
     val collapsedScale = bar?.let { it.titleSize / it.largeSize } ?: CollapsedTitleScale
@@ -244,7 +248,7 @@ private fun androidx.compose.foundation.layout.BoxScope.SubSettingsHeaderChrome(
     // only ever read in layout, draw or a snapshot flow, so the 900 ms morph doesn't recompose the scaffold every frame
     val collapseProgress by collapse
     var titleHeightPx by remember { mutableIntStateOf(0) }
-    var searchOverlayVisible by remember { mutableStateOf(false) }
+    var searchOverlayVisible by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
 
     val expandedBarX = PagePadding
     val expandedBarY = totalHeaderHeight
@@ -279,13 +283,13 @@ private fun androidx.compose.foundation.layout.BoxScope.SubSettingsHeaderChrome(
                             .drawWithCache {
                                 val gradient = if (progressive) {
                                     Brush.verticalGradient(
-                                        0f to Color.Black.copy(alpha = 0.90f),
-                                        0.20f to Color.Black.copy(alpha = 0.50f),
-                                        0.45f to Color.Black.copy(alpha = 0.18f),
+                                        0f to pageColor.copy(alpha = 0.90f),
+                                        0.20f to pageColor.copy(alpha = 0.50f),
+                                        0.45f to pageColor.copy(alpha = 0.18f),
                                         0.75f to Color.Transparent,
                                     )
                                 } else {
-                                    SolidColor(Color.Black.copy(alpha = FlatBarScrimAlpha))
+                                    SolidColor(pageColor.copy(alpha = FlatBarScrimAlpha))
                                 }
                                 onDrawBehind { drawRect(brush = gradient, alpha = collapseProgress.coerceIn(0f, 1f)) }
                             }
@@ -309,7 +313,7 @@ private fun androidx.compose.foundation.layout.BoxScope.SubSettingsHeaderChrome(
                     .size(backSize)
                     .clip(CircleShape)
                     .then(
-                        if (bar == null) Modifier.lookFill(Color(0xFF2C2C2E), CircleShape)
+                        if (bar == null) Modifier.lookFill(buttonFill, CircleShape)
                         else Modifier.background(LookControls.color(bar.buttonFill)).lookLine(1.dp, bar.buttonBorder?.let { LookControls.color(it) }, CircleShape)
                     )
                     .clickable {
@@ -321,7 +325,7 @@ private fun androidx.compose.foundation.layout.BoxScope.SubSettingsHeaderChrome(
                 Icon(
                     painter = painterResource(R.drawable.arrow_back_ios),
                     contentDescription = stringResource(R.string.back_content_desc),
-                    tint = bar?.let { LookControls.color(it.buttonInk) } ?: LookTheme.ink ?: Color.White,
+                    tint = buttonInk,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -332,7 +336,7 @@ private fun androidx.compose.foundation.layout.BoxScope.SubSettingsHeaderChrome(
                     text = backLabel,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color.White,
+                    color = headerInk,
                     maxLines = 1,
                     modifier = Modifier
                         .padding(top = HeaderTopPadding, start = BackButtonSize + 10.dp)
@@ -378,6 +382,7 @@ private fun androidx.compose.foundation.layout.BoxScope.SubSettingsHeaderChrome(
             ) {
                 Text(
                     text = title,
+                    color = headerInk,
                     style = MaterialTheme.typography.headlineLarge.let { if (bar == null) it else it.copy(fontSize = bar.largeSize.sp, lineHeight = (bar.largeSize * 1.2f).sp) },
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -419,7 +424,7 @@ private fun androidx.compose.foundation.layout.BoxScope.SubSettingsHeaderChrome(
                         shape = if (iconTappable) CircleShape else SearchPillShape
                         clip = true
                     }
-                    .background(bar?.let { LookControls.color(it.buttonFill) } ?: LookTheme.cardFill(Color(0xFF2C2C2E)))
+                    .background(bar?.let { LookControls.color(it.buttonFill) } ?: LookTheme.cardFill(buttonFill))
                     .then(LookTheme.border?.let { Modifier.border(it) } ?: Modifier)
             ) {
                 if (!iconTappable && !searchOverlayVisible) {
@@ -461,7 +466,7 @@ private fun androidx.compose.foundation.layout.BoxScope.SubSettingsHeaderChrome(
                     Icon(
                         painter = painterResource(if (searchOverlayVisible) R.drawable.close else R.drawable.search_outline),
                         contentDescription = stringResource(if (searchOverlayVisible) R.string.pc_hide_search else R.string.search),
-                        tint = Color.White,
+                        tint = buttonInk,
                         modifier = Modifier.size(if (searchOverlayVisible) 18.dp else 16.dp)
                     )
                 }
@@ -494,15 +499,16 @@ fun SubSettingsSearchBar(
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-        Box(
-            modifier = modifier
-                .fillMaxWidth()
-                .height(52.dp)
-                .clip(SearchPillShape)
-                .then(LookControls.card?.let { Modifier.background(it) } ?: Modifier.lookFill(Color(0xFF1C1C1E), SearchPillShape))
-                .padding(horizontal = 20.dp),
-            contentAlignment = Alignment.CenterStart
-        ) {
+    val ink = LookTheme.ink ?: MaterialTheme.colorScheme.onSurfaceVariant
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .clip(SearchPillShape)
+            .then(LookControls.card?.let { Modifier.background(it) } ?: Modifier.lookFill(MaterialTheme.colorScheme.surfaceVariant, SearchPillShape))
+            .padding(start = 20.dp, end = 6.dp),
+        contentAlignment = Alignment.CenterStart
+    ) {
         androidx.compose.foundation.layout.Row(
             modifier = Modifier.fillMaxSize(),
             verticalAlignment = Alignment.CenterVertically
@@ -514,10 +520,10 @@ fun SubSettingsSearchBar(
                 textStyle = androidx.compose.ui.text.TextStyle(
                     fontFamily = com.mochyy.mochymusic.ui.theme.InterFontFamily,
                     fontSize = 16.sp,
-                    color = Color.White,
+                    color = ink,
                     fontWeight = FontWeight.Normal
                 ),
-                cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(ink),
                 modifier = Modifier.weight(1f),
                 decorationBox = { innerTextField ->
                     if (query.isEmpty()) {
@@ -525,7 +531,7 @@ fun SubSettingsSearchBar(
                             text = stringResource(R.string.settings_search_placeholder),
                             fontFamily = com.mochyy.mochymusic.ui.theme.InterFontFamily,
                             fontSize = 16.sp,
-                            color = Color.White.copy(alpha = 0.5f)
+                            color = ink.copy(alpha = 0.70f)
                         )
                     }
                     innerTextField()
@@ -536,14 +542,14 @@ fun SubSettingsSearchBar(
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
                         .clickable { onQueryChange("") }
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.close),
                         contentDescription = stringResource(R.string.settings_clear_search),
-                        tint = Color.White.copy(alpha = 0.7f),
+                        tint = ink.copy(alpha = 0.7f),
                         modifier = Modifier.size(20.dp)
                     )
                 }

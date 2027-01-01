@@ -38,7 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import com.mochyy.mochymusic.ui.utils.AppMotion
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
@@ -57,8 +57,8 @@ import com.mochyy.mochymusic.ui.utils.animateFloatOnChange
 private val ClassicCardShape by squarable { RoundedCornerShape(20.dp) }
 private val GroupedCardShape by squarable { RoundedCornerShape(28.dp) }
 private val ClusterPillShape by squarable { RoundedCornerShape(22.dp) }
-private val HighlightFadeSpec by curved(MotionGroup.TABS) { MotionGroup.TABS.tween<Float>(durationMillis = 450) }
-private val ClusterPillSpec by curved(MotionGroup.TABS) { MotionGroup.TABS.tween<Float>(durationMillis = 300) }
+private val HighlightFadeSpec by curved(MotionGroup.TABS) { MotionGroup.TABS.tween<Float>(durationMillis = 260) }
+private val ClusterPillSpec by curved(MotionGroup.TABS) { MotionGroup.TABS.tween<Float>(durationMillis = 220) }
 
 enum class SettingsGroupStyle {
 
@@ -122,13 +122,13 @@ private fun LookSettingsGroup(look: SkinSettings, title: String?, items: List<Se
 // rows without a visibility condition never enter or leave, so they need no transition or extra layout
 @Composable
 internal fun VisibleSettingsRow(visible: Boolean?, content: @Composable () -> Unit) {
-    if (visible == null) {
-        content()
+    if (visible == null || !AppMotion.enabled) {
+        if (visible != false) content()
     } else {
         AnimatedVisibility(
             visible = visible,
-            enter = expandVertically(animationSpec = MotionGroup.TABS.tween(300)) + fadeIn(animationSpec = MotionGroup.TABS.tween(300)),
-            exit = shrinkVertically(animationSpec = MotionGroup.TABS.tween(300)) + fadeOut(animationSpec = MotionGroup.TABS.tween(300)),
+            enter = expandVertically(animationSpec = MotionGroup.TABS.tween(220)) + fadeIn(animationSpec = MotionGroup.TABS.tween(220)),
+            exit = shrinkVertically(animationSpec = MotionGroup.TABS.tween(220)) + fadeOut(animationSpec = MotionGroup.TABS.tween(220)),
         ) { content() }
     }
 }
@@ -139,7 +139,7 @@ private fun ClassicItems(items: List<SettingsItem>) {
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
-        val cardColor = LookTheme.cardFill(com.mochyy.mochymusic.ui.screens.search.SearchColors.Field)
+        val cardColor = LookTheme.cardFill(MaterialTheme.colorScheme.surfaceVariant)
         items.forEach { item ->
             VisibleSettingsRow(item.isVisible) {
                 Card(
@@ -183,7 +183,7 @@ private fun GroupedItems(items: List<SettingsItem>) {
         modifier = Modifier.fillMaxWidth(),
         shape = GroupedCardShape,
         colors = CardDefaults.cardColors(
-            containerColor = LookTheme.cardFill(com.mochyy.mochymusic.ui.screens.search.SearchColors.Field)
+            containerColor = LookTheme.cardFill(MaterialTheme.colorScheme.surfaceVariant)
         ),
         border = LookTheme.border,
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
@@ -207,7 +207,7 @@ private fun ClusterRows(cluster: ItemCluster, line: Boolean = false) {
     }
     val hasVisibleSubs = cluster.subs.any { it.isVisible != false }
     val pillProgress = animateFloatOnChange(if (hasVisibleSubs) 1f else 0f, ClusterPillSpec)
-    val pillBase = LookTheme.cardFill(Color(0xFF282830))
+    val pillBase = LookTheme.cardFill(MaterialTheme.colorScheme.surface)
 
     Box(
         modifier = Modifier
@@ -259,12 +259,18 @@ private fun SettingsItemRow(
             if (SettingsHighlight.pending != key) return@LaunchedEffect
             SettingsHighlight.pending = null
             SettingsHighlight.active = key
-            // let the page finish opening first, or it scrolls while still sliding in
-            kotlinx.coroutines.delay(320)
-            val target = placement.coords
-            if (settingsScroll != null && target != null) settingsScroll.reveal(target, density) else requester.bringIntoView()
-            kotlinx.coroutines.delay(2400)
-            if (SettingsHighlight.active == key) SettingsHighlight.active = null
+            try {
+                // Wait for placement even when animations are disabled.
+                if (AppMotion.enabled) kotlinx.coroutines.delay(320)
+                else androidx.compose.runtime.withFrameNanos { }
+                val target = placement.coords
+                if (settingsScroll != null && target != null) settingsScroll.reveal(target, density)
+                else requester.bringIntoView()
+                kotlinx.coroutines.delay(2400)
+            } finally {
+                // A drag or navigation can cancel the scroll before the timer ends.
+                if (SettingsHighlight.active == key) SettingsHighlight.active = null
+            }
         }
         val highlightAlpha = animateFloatOnChange(if (isFlashing) 1f else 0f, HighlightFadeSpec)
         val highlightColor = MaterialTheme.colorScheme.primary
@@ -305,7 +311,7 @@ private fun SettingsItemRow(
                 modifier = Modifier
                     .size(32.dp)
                     .clip(com.mochyy.mochymusic.ui.theme.CircleShape)
-                    .background(Color(0xFFE5E5EA)),
+                    .background(MaterialTheme.colorScheme.secondaryContainer),
                 contentAlignment = Alignment.Center
             ) {
                 if (item.showBadge) {
@@ -321,9 +327,9 @@ private fun SettingsItemRow(
                                 painter = icon,
                                 contentDescription = null,
                                 tint = if (!item.enabled)
-                                    Color(0xFF1C1C1E).copy(alpha = 0.38f)
+                                    MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.38f)
                                 else
-                                    Color(0xFF1C1C1E),
+                                    MaterialTheme.colorScheme.onSecondaryContainer,
                                 modifier = Modifier.size(20.dp)
                             )
                         } else {
@@ -341,9 +347,9 @@ private fun SettingsItemRow(
                             painter = icon,
                             contentDescription = null,
                             tint = if (!item.enabled)
-                                Color(0xFF1C1C1E).copy(alpha = 0.38f)
+                                MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.38f)
                             else
-                                Color(0xFF1C1C1E),
+                                MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.size(16.dp)
                         )
                     } else {

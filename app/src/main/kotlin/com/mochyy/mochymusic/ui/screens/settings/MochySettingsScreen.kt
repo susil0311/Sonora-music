@@ -44,7 +44,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -143,7 +142,9 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
         }
     }
     val selected = pane?.selectedRoute
-    val listState = rememberLazyListState()
+    val gridState = rememberLazyListState()
+    val categoryState = rememberLazyListState()
+    val resultState = rememberLazyListState()
     val glassState = remember { GlassState() }
     val obscured = com.mochyy.mochymusic.LocalAppContentObscured.current
 
@@ -153,10 +154,22 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
     val front = LookControls.settings?.front ?: SettingsFront.Keep
     val isGridView = if (front == SettingsFront.Keep) gridPicked else front == SettingsFront.Grid
 
-    var query by remember { mutableStateOf(TextFieldValue()) }
+    var query by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue())
+    }
     var isSearchFocused by remember { mutableStateOf(false) }
 
-    val isSearching = isSearchFocused || query.text.isNotBlank()
+    val hasQuery = query.text.isNotBlank()
+    val isSearching = isSearchFocused || hasQuery
+    val listState = when {
+        hasQuery -> resultState
+        isGridView -> gridState
+        else -> categoryState
+    }
+    fun updateQuery(next: TextFieldValue) {
+        if (next.text != query.text && next.text.isNotBlank()) resultState.requestScrollToItem(0)
+        query = next
+    }
 
     BackHandler(enabled = isSearching) {
         query = TextFieldValue()
@@ -189,17 +202,14 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
     }
 
     // hold the state handle so collapsing the header never recomposes the settings list
-    val collapseProgress = rememberCollapseProgress(listState)
+    val collapseProgress = androidx.compose.runtime.key(listState) { rememberCollapseProgress(listState) }
 
-    // keep the fade handle deferred to graphics layers so tapping search skips full page recomposition
+    // Fade the categories back in without recomposing them on every frame.
     val contentAlpha = animateFloatAsState(
-        targetValue = if (isSearching) 0f else 1f,
+        targetValue = if (hasQuery) 0f else 1f,
         animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
         label = "contentAlpha"
     )
-    // flips only at the ends of the fade, so the page isn't recomposed on every frame of it
-    val showContent by remember { derivedStateOf { contentAlpha.value > 0.001f } }
-
     val customBg = ActiveSkin.appBackground?.let { bg ->
         bg.background.screens.isEmpty() || "mochy_settings" in bg.background.screens || "settings" in bg.background.screens
     } == true
@@ -236,7 +246,7 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
                     Spacer(modifier = Modifier.height(topSpacerHeight))
                 }
 
-                if (query.text.isNotBlank()) {
+                if (hasQuery) {
                     if (steeredDevice != null) {
                         if (steeredResults.isEmpty()) {
                             item(key = "steered_empty") {
@@ -375,7 +385,7 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
                     }
                 }
 
-                if (showContent) {
+                if (!hasQuery) {
                     val steered = steeredDevice
                     if (steered != null) {
                         item(key = "steered_categories") {
@@ -570,7 +580,7 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
         ) {
             SearchField(
                 value = query,
-                onValueChange = { query = it },
+                onValueChange = { updateQuery(it) },
                 onSearch = {},
                 placeholder = stringResource(R.string.settings_search_placeholder),
                 focused = isSearchFocused,
@@ -582,9 +592,10 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
                             contentDescription = stringResource(R.string.settings_clear_search),
                             tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                             modifier = Modifier
-                                .size(20.dp)
+                                .size(44.dp)
                                 .clip(CircleShape)
-                                .clickable { query = TextFieldValue() },
+                                .clickable { query = TextFieldValue() }
+                                .padding(12.dp),
                         )
                     }
                 } else {

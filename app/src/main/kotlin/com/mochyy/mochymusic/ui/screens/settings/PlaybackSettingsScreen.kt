@@ -70,7 +70,7 @@ const val PlaybackSettingsRoute = "playback_settings"
 // settings > playback: how music keeps going, shares the speaker, and what happens when a song won't load
 @Composable
 fun PlaybackSettingsScreen(navController: NavController) {
-    var query by remember { mutableStateOf("") }
+    var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
 
     // search links need the requested row laid out immediately so it can scroll into view
     val revealRow = remember { SettingsHighlight.pending != null }

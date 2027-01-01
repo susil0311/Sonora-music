@@ -16,8 +16,17 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.mochyy.mochymusic.ui.component.PopupSheetHandle
+import com.mochyy.mochymusic.ui.component.PopupSheetState
+import com.mochyy.mochymusic.ui.component.SheetLabel
+import com.mochyy.mochymusic.ui.component.SheetOptionRow
+import com.mochyy.mochymusic.ui.component.sheetHandleRoom
+import com.mochyy.mochymusic.ui.utils.stableSystemBars
 import com.mochyy.mochymusic.constants.PlayerEndTimestamp
 import com.mochyy.mochymusic.constants.PlayerEndTimestampKey
 import com.mochyy.mochymusic.constants.PlayerStatusBarDefault
@@ -103,7 +112,7 @@ const val LyricsSettingsRoute = "lyrics_settings"
 fun LyricsSettingsScreen(navController: NavController) {
     val (style) = rememberEnumPreference(com.mochyy.mochymusic.constants.PlayerStyleKey, com.mochyy.mochymusic.constants.PlayerStyle.FLAGSHIP)
     val sonora = !com.mochyy.mochymusic.ui.utils.isTvLayout() && style == com.mochyy.mochymusic.constants.PlayerStyle.SONORA
-    var query by remember { mutableStateOf("") }
+    var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     SubSettingsScaffold(
         title = stringResource(R.string.settings_section_lyrics),
         onBack = { navController.navigateUp() },
@@ -124,7 +133,7 @@ fun LyricsSettingsScreen(navController: NavController) {
 fun NowPlayingSettingsScreen(navController: NavController) {
     val (playerStyle) = rememberEnumPreference(com.mochyy.mochymusic.constants.PlayerStyleKey, com.mochyy.mochymusic.constants.PlayerStyle.FLAGSHIP)
     val sonora = !com.mochyy.mochymusic.ui.utils.isTvLayout() && playerStyle == com.mochyy.mochymusic.constants.PlayerStyle.SONORA
-    var query by remember { mutableStateOf("") }
+    var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
 
     SubSettingsScaffold(
         title = stringResource(R.string.settings_now_playing),
@@ -257,31 +266,40 @@ private fun displayItems(sonora: Boolean): List<SettingsItem> {
     )
 }
 
+private fun <T> PopupSheetState.showPlayerChoices(
+    title: String,
+    choices: Map<T, String>,
+    selected: T,
+    select: (T) -> Unit,
+) {
+    var handle: PopupSheetHandle? = null
+    handle = showWithHandle(tag = "player-choice:$title") {
+        val bottom = WindowInsets.stableSystemBars.asPaddingValues().calculateBottomPadding()
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(top = sheetHandleRoom(), bottom = 12.dp + bottom),
+        ) {
+            SheetLabel(title, Modifier.padding(start = 4.dp, bottom = 4.dp))
+            choices.forEach { (option, label) ->
+                SheetOptionRow(
+                    title = label,
+                    leading = { ChoiceMark(option == selected) },
+                    onClick = {
+                        select(option)
+                        handle?.dismiss()
+                    },
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun audioLocationItem(display: PlayerAudioDisplay, select: (PlayerAudioDisplay) -> Unit): SettingsItem {
-    var open by remember { mutableStateOf(false) }
+    val overlay = LocalZoomOutOverlayState.current
+    val context = LocalContext.current
     val label = stringResource(R.string.appearance_format_badge)
-    if (open) {
-        AlertDialog(
-            onDismissRequest = { open = false },
-            title = { Text(label) },
-            text = {
-                Column {
-                    PlayerAudioDisplay.entries.forEach { option ->
-                        TextButton(onClick = {
-                            select(option)
-                            open = false
-                        }) {
-                            Text((if (option == display) "✓ " else "") + stringResource(option.label))
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { open = false }) { Text(stringResource(android.R.string.cancel)) }
-            },
-        )
-    }
     return SettingsItem(
         title = { Text(label) },
         highlightKey = "Audio format badge",
@@ -290,7 +308,10 @@ private fun audioLocationItem(display: PlayerAudioDisplay, select: (PlayerAudioD
         searchText = label + " " + stringResource(R.string.sonora_stats),
         icon = painterResource(R.drawable.graphic_eq),
         iconShape = CircleShape,
-        onClick = { open = true },
+        onClick = {
+            val options = PlayerAudioDisplay.entries.associateWith { context.getString(it.label) }
+            overlay.showPlayerChoices(label, options, display, select)
+        },
     )
 }
 
@@ -302,30 +323,13 @@ private fun lyricChoice(
     choices: Map<Int, String>,
 ): SettingsItem {
     val (value, change) = rememberPreference(preference, 0)
-    var open by remember { mutableStateOf(false) }
-    if (open) AlertDialog(
-        onDismissRequest = { open = false },
-        title = { Text(title) },
-        text = {
-            Column {
-                choices.forEach { (option, label) ->
-                    TextButton(onClick = {
-                        change(option)
-                        open = false
-                    }) { Text((if (option == value) "✓ " else "") + label) }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { open = false }) { Text(stringResource(android.R.string.cancel)) }
-        },
-    )
+    val overlay = LocalZoomOutOverlayState.current
     return linkItem(
         key = key,
         title = title,
         value = choices[value] ?: choices.getValue(0),
         icon = painterResource(R.drawable.lyrics),
-        onClick = { open = true },
+        onClick = { overlay.showPlayerChoices(title, choices, value, change) },
     )
 }
 

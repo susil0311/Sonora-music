@@ -39,7 +39,7 @@ const val SecuritySettingsRoute = "security_settings"
 
 @Composable
 fun SecuritySettingsScreen(navController: NavController) {
-    var query by remember { mutableStateOf("") }
+    var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
 
     SubSettingsScaffold(
         title = stringResource(R.string.security_settings),

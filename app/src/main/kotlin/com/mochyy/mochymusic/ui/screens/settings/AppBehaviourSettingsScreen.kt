@@ -84,7 +84,7 @@ import kotlinx.coroutines.launch
 // settings > app behaviour: the app itself, its network and your library; playback and the player's looks have their own pages now
 @Composable
 fun AppBehaviourSettingsScreen(navController: NavController) {
-    var query by remember { mutableStateOf("") }
+    var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
 
     SubSettingsScaffold(
         title = stringResource(R.string.settings_app_behaviour),
