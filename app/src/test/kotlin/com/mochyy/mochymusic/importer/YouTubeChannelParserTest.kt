@@ -29,6 +29,25 @@ class YouTubeChannelParserTest {
         assertEquals(listOf(null, "113355"), rows.map { it.pageId })
     }
 
+    @Test fun slowProviderDoesNotBlockCompleteMusicResponse() = runBlocking {
+        val stopped = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val rows = kotlinx.coroutines.withTimeout(3_000L) {
+            discoverChannels("0", null, {
+                try { kotlinx.coroutines.awaitCancellation() } finally { stopped.complete(Unit) }
+            }) { web ->
+                check(!web)
+                parse(SWITCHER)
+            }
+        }
+        assertTrue(stopped.isCompleted)
+        assertEquals(2, rows.size)
+    }
+
+    @Test fun completeProviderSkipsFallbacks() = runBlocking {
+        val rows = discoverChannels("0", null, { parse(SWITCHER) }) { error("Unexpected lookup") }
+        assertEquals(2, rows.size)
+    }
+
     @Test fun completeResponseStopsEarly() = runBlocking {
         val rows = discoverChannels("0", null, { emptyList() }) { web ->
             check(!web)

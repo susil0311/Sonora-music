@@ -133,4 +133,9 @@
     <string name="import_component_mirror_yt_title">Also create on YouTube</string>
     <string name="import_component_mirror_yt_desc">Playlists and likes are added to your YouTube account too.</string>
     <string name="import_component_mirror_yt_sync_likes">YouTube sync keeps likes the same on both sides, so these likes will still be added to YouTube the next time it syncs.</string>
+    <string name="sonora_switch_sync_wait">You can switch when sync finishes.</string>
+    <string name="sonora_channels_unavailable">Couldn’t refresh channels. Saved accounts are still available.</string>
+    <string name="sonora_switch_done">Done</string>
+    <string name="sonora_manage_logins">Manage accounts</string>
+    <string name="sonora_missing_channel">Find a missing channel in YouTube Music</string>
 </resources>

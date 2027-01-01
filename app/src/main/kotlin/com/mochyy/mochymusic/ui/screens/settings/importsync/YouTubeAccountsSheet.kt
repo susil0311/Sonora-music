@@ -63,7 +63,6 @@ private val RowStrip = Color(0xFF4F4F4F)
 // the channels this youtube login can act as, in the profile sheet's look; a tap switches and the sheet closes
 fun PopupSheetState.showYouTubeAccountsSheet(viewModel: ImportSyncViewModel) {
     val host = this
-    viewModel.loadYouTubeAccounts()
     var handle: PopupSheetHandle? = null
     handle = showWithHandle(surface = Onb.Page) {
         YouTubeAccountsList(viewModel, onSwitched = { handle?.dismiss() }, add = {
@@ -100,13 +99,6 @@ private fun ColumnScope.YouTubeAccountsList(viewModel: ImportSyncViewModel, onSw
             .padding(top = sheetHandleRoom() + 8.dp, bottom = 22.dp)
             .padding(horizontal = 22.dp),
     ) {
-        Text(
-            stringResource(R.string.yt_accounts_title),
-            color = Color.White,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(start = 2.dp, bottom = 14.dp),
-        )
         val prefs by PreferencesCache.snapshot
         val saved = remember(prefs) { YouTubeSessions.labels(prefs) }
         val context = LocalContext.current
@@ -117,19 +109,43 @@ private fun ColumnScope.YouTubeAccountsList(viewModel: ImportSyncViewModel, onSw
         var opening by remember { mutableStateOf<String?>(null) }
         val busy = switching != null || opening != null || sync.running ||
             live.overallStatus is com.mochyy.mochymusic.utils.SyncStatus.Syncing
-        Text(if (sync.running) "Wait for sync to finish" else "Switching opens that account’s library. Your music and queue keep playing.",
-            color = Onb.Muted, fontSize = 13.sp)
+        var manage by remember { mutableStateOf(false) }
+        val groups = remember(saved) { saved.sortedByDescending { it.active }.groupBy { it.group } }
+        val current = saved.firstOrNull { it.active }
+        val hasChoices = current != null && groups[current.group].orEmpty().size > 1
+        var requested by remember(current?.id) { mutableStateOf(false) }
+        androidx.compose.runtime.LaunchedEffect(current?.id) {
+            if (current != null && !hasChoices) {
+                requested = true
+                viewModel.loadYouTubeAccounts()
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.yt_accounts_switch_cd), color = Color.White, fontSize = 20.sp,
+                fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            if (requested && accounts == null) {
+                CircularProgressIndicator(Modifier.size(16.dp), color = Onb.Muted, strokeWidth = 2.dp)
+            }
+            Text(stringResource(R.string.svc_integration_refresh), color = Onb.Muted, fontSize = 14.sp,
+                modifier = Modifier.clickable(enabled = !busy && (!requested || accounts != null)) {
+                    requested = true
+                    viewModel.requestYouTubeAccounts(refresh = true)
+                }.padding(12.dp))
+        }
+        if (sync.running || live.overallStatus is com.mochyy.mochymusic.utils.SyncStatus.Syncing) {
+            Text(stringResource(R.string.sonora_switch_sync_wait), color = Onb.Muted, fontSize = 13.sp)
+        }
         Column(
             Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            saved.groupBy { it.group }.forEach { (group, channels) ->
+            groups.forEach { (group, channels) ->
                 val active = channels.any { it.active }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(channels.firstOrNull { it.email.isNotBlank() }?.email ?: "YouTube Music",
                         modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         color = Onb.Muted, fontSize = 13.sp)
-                    if (!active) Text("Remove", color = Color.White, fontSize = 13.sp,
+                    if (manage && !active) Text("Remove", color = Color.White, fontSize = 13.sp,
                         modifier = Modifier.clickable(enabled = !busy) { removing = group }.padding(12.dp))
                 }
                 if (removing == group) {
@@ -149,13 +165,12 @@ private fun ColumnScope.YouTubeAccountsList(viewModel: ImportSyncViewModel, onSw
                 }
                 channels.forEach { channel ->
                     Row(
-                        Modifier.fillMaxWidth().height(84.dp).clip(RoundedCornerShape(22.dp))
+                        Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(18.dp))
                             .background(ProfileRowSurface).clickable(enabled = !busy && !channel.active) {
                                 opening = channel.id
                                 scope.launch {
                                     runCatching { YouTubeSessions.select(context, channel.id) }.onSuccess {
                                         viewModel.refreshYouTubeMeta()
-                                        viewModel.loadYouTubeAccounts()
                                         onSwitched()
                                     }.onFailure {
                                         opening = null
@@ -166,7 +181,7 @@ private fun ColumnScope.YouTubeAccountsList(viewModel: ImportSyncViewModel, onSw
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         val label = channel.name.ifBlank { channel.handle.ifBlank { "YouTube Music" } }
-                        AccountCircle(channel.avatar, label, 50.dp)
+                        AccountCircle(channel.avatar, label, 44.dp)
                         Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
                             Text(label, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -179,11 +194,9 @@ private fun ColumnScope.YouTubeAccountsList(viewModel: ImportSyncViewModel, onSw
                         if (opening == channel.id) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White)
                     }
                 }
-                if (active) {
-                    if (accounts == null) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White)
+                if (active && requested) {
                     if (accounts?.isEmpty() == true) {
-                        Text("Couldn’t load YouTube channels. Tap to retry.", color = Onb.Muted,
-                            modifier = Modifier.clickable(enabled = !busy) { viewModel.loadYouTubeAccounts() }.padding(12.dp))
+                        Text(stringResource(R.string.sonora_channels_unavailable), color = Onb.Muted, fontSize = 13.sp)
                     }
                     accounts.orEmpty().filterNot { candidate ->
                         channels.any { it.matches(candidate) }
@@ -194,7 +207,12 @@ private fun ColumnScope.YouTubeAccountsList(viewModel: ImportSyncViewModel, onSw
                 }
             }
         }
-        Text("Choose a missing channel in YouTube Music", color = Color.White, fontSize = 14.sp,
+        if (groups.size > 1) {
+            Text(stringResource(if (manage) R.string.sonora_switch_done else R.string.sonora_manage_logins),
+                color = Color.White, fontSize = 14.sp, modifier = Modifier.fillMaxWidth()
+                    .clickable(enabled = !busy) { manage = !manage; removing = null }.padding(vertical = 12.dp))
+        }
+        Text(stringResource(R.string.sonora_missing_channel), color = Onb.Muted, fontSize = 14.sp,
             modifier = Modifier.fillMaxWidth().clickable(enabled = !busy, onClick = pickChannel).padding(vertical = 14.dp))
         Text("+  Add Google account", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold,
             modifier = Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(22.dp))

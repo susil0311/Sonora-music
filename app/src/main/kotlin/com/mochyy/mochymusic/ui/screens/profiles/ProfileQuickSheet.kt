@@ -88,6 +88,10 @@ import com.mochyy.mochymusic.ui.screens.recap.lerpF
 import com.mochyy.mochymusic.ui.screens.settings.SettingsListRoute
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.Onb
 import com.mochyy.mochymusic.ui.screens.showEditHomeSheet
+import com.mochyy.mochymusic.ui.screens.settings.importsync.rememberYouTubeSignedIn
+import com.mochyy.mochymusic.ui.screens.settings.importsync.showYouTubeAccountsSheet
+import com.mochyy.mochymusic.viewmodels.ImportSyncViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
@@ -168,6 +172,7 @@ fun ProfileQuickPopupHost(controller: ProfileQuickPopupController) {
     val navController = controller.navController ?: return
     val popupSheets = controller.popupSheets ?: return
     val showEditHome = controller.showEditHome
+    val youtubeAccounts = if (rememberYouTubeSignedIn()) hiltViewModel<ImportSyncViewModel>() else null
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -393,6 +398,18 @@ fun ProfileQuickPopupHost(controller: ProfileQuickPopupController) {
                             fontWeight = FontWeight.SemiBold,
                         )
                     }
+                }
+
+                if (youtubeAccounts != null) {
+                    PopupActionRow(
+                        iconRes = R.drawable.provider_youtube_music,
+                        label = stringResource(R.string.yt_accounts_switch_cd),
+                        enabled = switchingId == null && !controller.isClosing,
+                        onClick = {
+                            controller.dismiss()
+                            popupSheets.showYouTubeAccountsSheet(youtubeAccounts)
+                        },
+                    )
                 }
 
                 // Home-exclusive Edit home pill (or Settings pill on Library/Search)

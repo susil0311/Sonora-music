@@ -24,6 +24,11 @@ internal data class SavedChannel(
     val handle: String, val avatar: String?, val brand: Boolean, val active: Boolean,
     private val pageId: String?, private val authUser: String,
 ) {
+    fun asAccount() = CatalogAccount(
+        name = name, handle = handle, email = email, thumbnailUrl = avatar,
+        selected = active, authUser = authUser, pageId = pageId,
+    )
+
     fun matches(account: CatalogAccount): Boolean =
         pageId == extractBrandPageId(account.pageId, account.dataSyncId) &&
             authUser == account.authUser?.trim().orEmpty().ifBlank { "0" }
@@ -177,7 +182,31 @@ internal object YouTubeSessions {
         return id
     }
 
-    suspend fun discover(context: Context): List<CatalogAccount> = withContext(Dispatchers.IO) {
+    private val discoveryLock = Mutex()
+    private var lastDiscovery: Pair<String, Long>? = null
+
+    // The encrypted registry is the source of truth. No cookie or remote
+    // response is retained in memory between requests.
+    suspend fun discover(context: Context, refresh: Boolean = true): List<CatalogAccount> =
+        withContext(Dispatchers.IO) {
+            discoveryLock.withLock {
+                val prefs = context.dataStore.data.first()
+                val saved = labels(prefs)
+                val active = saved.firstOrNull { it.active } ?: return@withLock emptyList()
+                val group = saved.filter { it.group == active.group }
+                val recent = lastDiscovery?.let { (id, time) ->
+                    id == active.id && android.os.SystemClock.elapsedRealtime() - time < 300_000L
+                } == true
+                if (!refresh && (group.size > 1 || recent)) {
+                    return@withLock group.map { it.asAccount() }
+                }
+                fetchChannels(context).also { rows ->
+                    if (rows.isNotEmpty()) lastDiscovery = active.id to android.os.SystemClock.elapsedRealtime()
+                }
+            }
+        }
+
+    private suspend fun fetchChannels(context: Context): List<CatalogAccount> = withContext(Dispatchers.IO) {
         val initial = context.dataStore.data.first()
         val cookie = initial[InnerTubeCookieKey]?.takeIf { it.isNotBlank() } ?: return@withContext emptyList()
         val active = registry(initial).active()
@@ -190,8 +219,7 @@ internal object YouTubeSessions {
                 CatalogBackend.cookie == cookie && (CatalogBackend.authUser ?: "0") == auth &&
                 CatalogBackend.pageId == page && !CatalogBackend.offline && p[OfflineModeKey] != true
 
-        if (kotlinx.coroutines.withTimeoutOrNull(10_000L) { CatalogBackend.isAvailable.first { it } } != true)
-            return@withContext emptyList()
+        if (initial[OfflineModeKey] == true || CatalogBackend.offline) return@withContext emptyList()
         val loginOwner = channelOwner(initial[DataSyncIdKey])
         if (!sameLogin(context.dataStore.data.first())) {
             kotlinx.coroutines.delay(850)
@@ -200,8 +228,9 @@ internal object YouTubeSessions {
         val found = discoverChannels(
             auth, loginOwner,
             provider = {
-                kotlinx.coroutines.withTimeoutOrNull(8_000L) {
-                    CatalogBackend.accounts().getOrNull()
+                kotlinx.coroutines.withTimeoutOrNull(6_000L) {
+                    CatalogBackend.isAvailable.first { it }
+                    if (sameLogin(context.dataStore.data.first())) CatalogBackend.accounts().getOrNull() else null
                 }.orEmpty()
             },
             fallback = { web ->

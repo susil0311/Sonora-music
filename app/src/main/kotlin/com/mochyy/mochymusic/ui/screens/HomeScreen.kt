@@ -2026,17 +2026,16 @@ fun HomeScreen(
                                 scaleY = scale
                                 transformOrigin = TransformOrigin(1f, 0.5f)
                             }
-                            .height(44.dp)
+                            .height(48.dp)
                             .clip(RoundedCornerShape(50))
-                            .then(if (youtubeSignedIn) Modifier.accountSwipe() else Modifier)
-                            .clickable(onClick = openProfilePopup),
+                            .then(if (youtubeSignedIn) Modifier.accountSwipe() else Modifier),
                         contentAlignment = Alignment.CenterEnd
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(vertical = 4.dp)
                         ) {
-                            val avatarBoundsModifier = profileAnchorMod
+                            val avatarBoundsModifier = Modifier.clickable(onClick = openProfilePopup)
+                                .padding(6.dp).then(profileAnchorMod)
                             if (profileImageUrl != null) {
                                 AsyncImage(
                                     model = profileImageRequest,
@@ -2063,6 +2062,18 @@ fun HomeScreen(
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
+                            }
+                            if (youtubeSignedIn) {
+                                val overlay = LocalZoomOutOverlayState.current
+                                val accounts = hiltViewModel<com.mochyy.mochymusic.viewmodels.ImportSyncViewModel>()
+                                Icon(
+                                    painter = painterResource(R.drawable.expand_more),
+                                    contentDescription = stringResource(R.string.yt_accounts_switch_cd),
+                                    tint = com.mochyy.mochymusic.ui.theme.LookTheme.ink ?: Color.White,
+                                    modifier = Modifier.size(48.dp).clip(CircleShape)
+                                        .clickable { overlay.showYouTubeAccountsSheet(accounts) }
+                                        .padding(12.dp),
+                                )
                             }
                         }
                     }

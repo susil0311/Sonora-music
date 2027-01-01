@@ -200,21 +200,30 @@ class ImportSyncViewModel @Inject constructor(
 
     private var accountJob: Job? = null
 
-    fun loadYouTubeAccounts() {
+    private var loadingLibrary = -1L
+
+    fun loadYouTubeAccounts() = requestYouTubeAccounts(refresh = false)
+
+    fun requestYouTubeAccounts(refresh: Boolean) {
+        val library = com.mochyy.mochymusic.importer.YouTubeSessions.libraryChanges.value
+        if (accountJob?.isActive == true && loadingLibrary == library && !refresh) return
         accountJob?.cancel()
+        loadingLibrary = library
         _ytAccounts.value = null
         accountJob = viewModelScope.launch {
             val accounts = try {
-                com.mochyy.mochymusic.importer.YouTubeSessions.discover(context)
+                com.mochyy.mochymusic.importer.YouTubeSessions.discover(context, refresh)
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
                 emptyList<CatalogAccount>()
             }
+            if (library != com.mochyy.mochymusic.importer.YouTubeSessions.libraryChanges.value) return@launch
             val marked = markCurrent(accounts)
             _ytAccounts.value = marked
-            _ytAvatar.value = marked.firstOrNull { it.selected }?.thumbnailUrl
+            val avatar = marked.firstOrNull { it.selected }?.thumbnailUrl
                 ?: withContext(Dispatchers.IO) { CatalogBackend.accountInfo().getOrNull()?.thumbnailUrl }
+            if (library == com.mochyy.mochymusic.importer.YouTubeSessions.libraryChanges.value) _ytAvatar.value = avatar
         }
     }
 

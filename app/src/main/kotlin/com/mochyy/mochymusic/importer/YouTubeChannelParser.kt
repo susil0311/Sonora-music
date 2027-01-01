@@ -2,6 +2,11 @@ package com.mochyy.mochymusic.importer
 
 import com.mochyy.mochymusic.module.catalog.CatalogAccount
 import kotlinx.serialization.json.*
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withTimeoutOrNull
 
 internal object YouTubeChannelParser {
     private fun JsonElement?.value(): String? =
@@ -102,10 +107,31 @@ internal suspend fun discoverChannels(
             }
         }
     }
-    merge(provider())
-    for (web in listOf(false, true)) {
-        if (null in found && found.size > 1) break
-        merge(fallback(web))
+    // Give each route a head start. An empty answer starts the next one
+    // immediately. A slow provider must not hold up the web switcher.
+    coroutineScope {
+        val routes = listOf<suspend () -> List<CatalogAccount>>(
+            provider, { fallback(false) }, { fallback(true) },
+        )
+        val pending = mutableListOf<Deferred<List<CatalogAccount>>>()
+        suspend fun next() = select<Deferred<List<CatalogAccount>>> {
+            for (task in pending) task.onAwait { task }
+        }
+        var started = 0
+        try {
+            while ((started < routes.size || pending.isNotEmpty()) && !(null in found && found.size > 1)) {
+                if (started < routes.size) {
+                    val route = routes[started++]
+                    pending.add(async { route() })
+                }
+                val ready = if (started == routes.size) next()
+                    else withTimeoutOrNull(400L) { next() } ?: continue
+                pending.remove(ready)
+                merge(ready.await())
+            }
+        } finally {
+            pending.forEach { it.cancel() }
+        }
     }
     return found.values.toList()
 }
