@@ -170,8 +170,7 @@ import com.mochyy.mochymusic.ui.screens.recap.recapBarcodeCaption
 import com.mochyy.mochymusic.ui.screens.recap.recapBarcodePayload
 import com.mochyy.mochymusic.ui.screens.recap.recapDots
 import com.mochyy.mochymusic.ui.screens.recap.rememberRecapTime
-import com.mochyy.mochymusic.ui.screens.settings.devspace.DevAvatar
-import com.mochyy.mochymusic.ui.screens.settings.devspace.DevPeople
+import com.mochyy.mochymusic.ui.screens.update.SonoraDeveloperAvatar
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.res.pluralStringResource
@@ -361,6 +360,11 @@ fun ProfileScreen(navController: NavController) {
         }
     }
 
+    LaunchedEffect(recapKey) {
+        if (recapKey == 0) return@LaunchedEffect
+        recap = null
+        recap = RecapRepository.recapFor(database, LocalDate.now(), force = forceRecap)
+    }
     // the finger's tilt, eased so the card feels weighty rather than glued on
     LaunchedEffect(Unit) {
         snapshotFlow { tiltTarget }.collect { t ->
@@ -384,17 +388,13 @@ fun ProfileScreen(navController: NavController) {
         }
     }
 
-    var recapMotion by remember { mutableStateOf<Job?>(null) }
-
     fun collapse(initialVelocity: Float = 0f) {
-        recapMotion?.cancel()
-        recap = null
-        tiltTarget = Offset.Zero
         stage = HeaderStage.Collapsed
         pullPx = 0f
         animateExpand(0f, initialVelocity)
-        recapMotion = scope.launch {
-            flip.animateTo(0f, spring(dampingRatio = 0.88f, stiffness = 260f, visibilityThreshold = 0.0005f))
+        scope.launch { flip.animateTo(0f, spring(dampingRatio = 0.88f, stiffness = 260f, visibilityThreshold = 0.0005f)) }
+        scope.launch {
+            delay(500)
             scratchKey++
             scan.snapTo(0f)
             verdict = null
@@ -402,19 +402,13 @@ fun ProfileScreen(navController: NavController) {
     }
 
     fun expandFully(initialVelocity: Float = 0f) {
-        if (stage != HeaderStage.Collapsed && stage != HeaderStage.Pulling) return
-        recapMotion?.cancel()
-        scratchKey++
-        verdict = null
         stage = HeaderStage.Expanding
         pullPx = 0f
         tiltTarget = Offset.Zero
-        recap = null
         recapKey++
         haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
         animateExpand(1f, initialVelocity)
-        recapMotion = scope.launch {
-            scan.snapTo(0f)
+        scope.launch {
             delay(110)
             flip.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 230f, visibilityThreshold = 0.0005f))
             stage = HeaderStage.Expanded
@@ -429,22 +423,16 @@ fun ProfileScreen(navController: NavController) {
         if (stage != HeaderStage.Expanded) return
         stage = HeaderStage.Scanning
         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-        recapMotion = scope.launch {
+        scope.launch {
             scratch.dissolve.animateTo(1f, tween(480, easing = FastOutSlowInEasing))
             val r = recap ?: snapshotFlow { recap }.filterNotNull().first()
             when (r) {
                 is RecapAvailability.Ready -> {
+                    stage = HeaderStage.Story
                     val headerTop = rootOnScreen.y
                     val top = topPx
                     val cardRect = cardOnScreen()
-                    val totalListeningMs = try {
-                        kotlinx.coroutines.withTimeoutOrNull(2500L) { database.totalListeningTimeMs().first() } ?: 0L
-                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        0L
-                    }
-                    stage = HeaderStage.Story
+                    val totalListeningMs = runCatching { database.totalListeningTimeMs().first() }.getOrDefault(0L)
                     story = RecapStoryData(
                         stats = r.stats,
                         monthProgress = r.monthProgressPercent,
@@ -474,28 +462,7 @@ fun ProfileScreen(navController: NavController) {
         }
     }
 
-    val needsRecap = stage == HeaderStage.Expanding || stage == HeaderStage.Expanded || stage == HeaderStage.Scanning
-    LaunchedEffect(recapKey, database, needsRecap) {
-        if (!needsRecap) return@LaunchedEffect
-        recap = try {
-            kotlinx.coroutines.withTimeoutOrNull(15000L) {
-                RecapRepository.recapFor(database, LocalDate.now(), force = forceRecap)
-            }
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            android.util.Log.w("ProfileScreen", "Could not load monthly recap", error)
-            null
-        }
-        if (recap == null) {
-            collapse()
-            android.widget.Toast.makeText(context, R.string.sonora_dash_recap_failed, android.widget.Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    BackHandler(enabled = stage == HeaderStage.Expanded || stage == HeaderStage.Invalid ||
-        stage == HeaderStage.Pulling || stage == HeaderStage.Expanding || stage == HeaderStage.Scanning
-    ) { collapse() }
+    BackHandler(enabled = stage == HeaderStage.Expanded || stage == HeaderStage.Invalid || stage == HeaderStage.Pulling) { collapse() }
 
     // on its side the card sits at the left and the cards at the right; the recap only plays upright
     val landscape = com.mochyy.mochymusic.ui.utils.isLandscapeLayout()
@@ -1536,13 +1503,6 @@ private fun UpdatePill(onClick: () -> Unit) {
 @Composable
 private fun DeveloperCard(onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val spreadState = animateFloatAsState(
-        targetValue = if (pressed) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = 420f),
-        label = "devCardSpread",
-    )
-    val face = 30.dp
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -1553,18 +1513,7 @@ private fun DeveloperCard(onClick: () -> Unit) {
             .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 16.dp),
     ) {
-        // room for every face at rest, 42% of a face apart; pressed they fan out smoothly
-        Box(Modifier.size(width = face + face * 0.42f * (DevPeople.size - 1), height = face)) {
-            DevPeople.forEachIndexed { i, person ->
-                DevAvatar(
-                    person,
-                    Modifier
-                        .size(face)
-                        .graphicsLayer { translationX = i * face.toPx() * (0.42f + 0.32f * spreadState.value) }
-                        .border(1.5.dp, PageCard, CircleShape),
-                )
-            }
-        }
+        SonoraDeveloperAvatar(40.dp)
         Spacer(Modifier.width(14.dp))
         Text(
             text = stringResource(R.string.profile_app_info_contributors),

@@ -454,7 +454,7 @@ private fun PopupSheetState.showSonoraDeveloper() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            GithubAvatar(url = githubAvatarUrl("susil0311"), size = 84.dp)
+            SonoraDeveloperAvatar(84.dp)
             Text(stringResource(R.string.sonora_dev), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
             Text(stringResource(R.string.sonora_role), color = Color.White.copy(alpha = 0.72f))
             Text(
@@ -620,7 +620,7 @@ private fun ColumnScope.AboutSheetContent(
             PersonRow(
                 name = stringResource(R.string.sonora_dev),
                 subtitle = stringResource(R.string.sonora_role),
-                avatarUrl = githubAvatarUrl("susil0311"),
+                avatar = { SonoraDeveloperAvatar(44.dp) },
                 showArrow = true,
                 onClick = { popup.showSonoraDeveloper() },
             )
@@ -655,8 +655,7 @@ private fun ColumnScope.AboutSheetContent(
                     PersonRow(
                         name = dev.name,
                         subtitle = null,
-                        avatarUrl = githubAvatarUrl(dev.githubUser),
-                        fallbackRes = dev.fallbackAvatar,
+                        avatar = { GithubAvatar(githubAvatarUrl(dev.githubUser), 44.dp, fallbackRes = dev.fallbackAvatar) },
                         showArrow = true,
                         onClick = { onOpenDevSpace(dev.devSpaceIndex) },
                     )
@@ -678,7 +677,7 @@ private fun ColumnScope.AboutSheetContent(
                     PersonRow(
                         name = credit.name,
                         subtitle = credit.subtitle,
-                        avatarUrl = githubAvatarUrl(credit.githubUser),
+                        avatar = { GithubAvatar(githubAvatarUrl(credit.githubUser), 44.dp) },
                         showArrow = false,
                         onClick = { context.openUrl(credit.url) },
                     )
@@ -738,7 +737,7 @@ private fun ColumnScope.AboutSheetContent(
                     PersonRow(
                         name = contributor.login,
                         subtitle = null,
-                        avatarUrl = contributor.avatarUrl,
+                        avatar = { GithubAvatar(contributor.avatarUrl, 44.dp) },
                         showArrow = false,
                         onClick = { context.openUrl(contributor.profileUrl) },
                     )
@@ -780,7 +779,7 @@ private fun ColumnScope.CreditsSheetContent() {
                 PersonRow(
                     name = credit.name,
                     subtitle = credit.subtitle,
-                    avatarUrl = githubAvatarUrl(credit.githubUser),
+                    avatar = { GithubAvatar(githubAvatarUrl(credit.githubUser), 44.dp) },
                     showArrow = true,
                     onClick = { context.openUrl(credit.url) },
                 )
@@ -1003,10 +1002,9 @@ private fun AboutCardButton(
 private fun PersonRow(
     name: String,
     subtitle: String?,
-    avatarUrl: String,
+    avatar: @Composable () -> Unit,
     showArrow: Boolean,
     onClick: () -> Unit,
-    @DrawableRes fallbackRes: Int? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
     Row(
@@ -1018,11 +1016,7 @@ private fun PersonRow(
                 .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
                 .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
-        GithubAvatar(
-            url = avatarUrl,
-            size = 44.dp,
-            fallbackRes = fallbackRes,
-        )
+        avatar()
         Spacer(Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -1161,6 +1155,16 @@ private fun ArrowBadge() {
             modifier = Modifier.size(12.dp),
         )
     }
+}
+
+@Composable
+internal fun SonoraDeveloperAvatar(size: Dp) {
+    AsyncImage(
+        model = R.drawable.developer_avatar,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.size(size).clip(CircleShape),
+    )
 }
 
 @Composable
