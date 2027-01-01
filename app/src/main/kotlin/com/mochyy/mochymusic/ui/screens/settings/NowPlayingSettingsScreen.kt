@@ -1,6 +1,20 @@
 package com.mochyy.mochymusic.ui.screens.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
@@ -117,8 +131,21 @@ fun NowPlayingSettingsScreen(navController: NavController) {
         onBack = { navController.navigateUp() },
         searchBar = { SubSettingsSearchBar(query = query, onQueryChange = { query = it }) },
     ) {
-        val appearance = playerAppearanceLinks(navController) + if (sonora) sonoraItems() else emptyList()
-        SettingsSection(stringResource(R.string.sonora_appearance_section), appearance.matching(query))
+        var previewOpen by remember { mutableStateOf(false) }
+        val appearance = playerAppearanceLinks(navController) + if (sonora) {
+            sonoraItems() + linkItem(
+                key = "Sonora player preview",
+                title = stringResource(R.string.preview),
+                value = stringResource(R.string.sonora_style_name),
+                icon = painterResource(R.drawable.play),
+                onClick = { previewOpen = !previewOpen },
+            )
+        } else emptyList()
+        val visibleAppearance = appearance.matching(query)
+        SettingsSection(stringResource(R.string.sonora_appearance_section), visibleAppearance)
+        if (previewOpen && visibleAppearance.any { it.highlightKey == "Sonora player preview" }) {
+            SettingsPlayerPreview()
+        }
         val controls = playerItems(navController) +
             (if (sonora) sonoraControls() else emptyList()) +
             (if (playerStyle.flagshipFamily) displayItems(sonora) else emptyList())
@@ -127,6 +154,44 @@ fun NowPlayingSettingsScreen(navController: NavController) {
         SettingsSection(stringResource(R.string.settings_section_canvas), canvasItems(navController).matching(query))
         SettingsSection(stringResource(R.string.settings_related), relatedItems(navController, playerStyle.flagshipFamily).matching(query))
         Spacer(Modifier.height(140.dp))
+    }
+}
+
+// Compose the same still as Player Studio only while requested. The outer hit target
+// lets vertical drags reach Settings without sending taps to the transport underneath.
+@Composable
+private fun SettingsPlayerPreview() {
+    val connection = com.mochyy.mochymusic.LocalPlayerConnection.current
+    val track = connection?.uiState?.trackInfo?.collectAsState()?.value
+    if (track == null || track.mediaId.isNullOrBlank()) {
+        Text(stringResource(R.string.customise_play_first), modifier = Modifier.padding(20.dp))
+        return
+    }
+    val description = stringResource(R.string.preview) + " · " + track.title
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        val width = 380.dp
+        val height = 820.dp
+        val scale = minOf(0.4f, maxWidth / width)
+        Box(
+            modifier = Modifier.size(width * scale, height * scale)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color.Black)
+                .clearAndSetSemantics { contentDescription = description },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(Modifier.requiredSize(width, height).graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }) {
+                com.mochyy.mochymusic.ui.player.studio.SonoraStylePreview()
+            }
+            Box(Modifier.matchParentSize().pointerInput(Unit) {
+                awaitPointerEventScope { while (true) awaitPointerEvent() }
+            })
+        }
     }
 }
 
@@ -673,6 +738,7 @@ private fun sonoraControls(): List<SettingsItem> =
 
 // Snapshot the same dependencies as the rows before filtering the cached index off the UI thread.
 private val sonoraOnlyRows = setOf(
+    "Sonora player preview",
     "SonoraPlayerTheme",
     "SonoraFullBleedKey",
     "SonoraPortraitKey",

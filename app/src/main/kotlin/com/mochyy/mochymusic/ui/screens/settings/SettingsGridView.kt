@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -44,6 +45,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -88,7 +90,6 @@ import kotlin.math.sin
 internal val SettingsGridCardCornerRadius = 20.dp
 private val SettingsGridCardShape by squarable { RoundedCornerShape(SettingsGridCardCornerRadius) }
 private val SettingsGridCardColor = Color(0xFF171718)
-private val SettingsGridCardSelectedColor = Color(0xFF2B2B2F)
 private val SettingsCardHeight = 108.dp
 private val SettingsGridGap = 10.dp
 
@@ -232,7 +233,7 @@ internal fun LazyListScope.settingsGridItems(
             transformKey = if (enableExpandTransform) settingsCardTransformKey(LyricsSettingsRoute) else null,
             onClick = { openFromGridCard(LyricsSettingsRoute) },
             modifier = itemModifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = SettingsGridGap),
-            artwork = { NowPlayingCardArtwork() },
+            artwork = { LyricsCardArtwork() },
         )
     }
 
@@ -438,7 +439,7 @@ internal fun SettingsGridContent(
                 transformKey = if (enableExpandTransform) settingsCardTransformKey(LyricsSettingsRoute) else null,
                 onClick = { openFromGridCard(LyricsSettingsRoute) },
                 modifier = Modifier.fillMaxWidth(),
-                artwork = { NowPlayingCardArtwork() },
+                artwork = { LyricsCardArtwork() },
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -577,7 +578,7 @@ private fun GridRecommendationsCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(SettingsGridCardShape)
-            .background(SettingsGridCardColor),
+            .background(MaterialTheme.colorScheme.surfaceVariant),
     ) {
         recommendations.forEachIndexed { index, recommendation ->
             if (index > 0) {
@@ -586,7 +587,7 @@ private fun GridRecommendationsCard(
                         .fillMaxWidth()
                         .padding(horizontal = 18.dp)
                         .height(0.8.dp)
-                        .background(Color.White.copy(alpha = 0.08f)),
+                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.08f)),
                 )
             }
             Column(
@@ -601,7 +602,7 @@ private fun GridRecommendationsCard(
                 Icon(
                     painter = recommendation.icon(),
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(modifier = Modifier.height(7.dp))
@@ -611,7 +612,7 @@ private fun GridRecommendationsCard(
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 15.sp,
                     lineHeight = 19.sp,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -625,7 +626,7 @@ private fun GridRecommendationsCard(
                     fontWeight = FontWeight.Normal,
                     fontSize = 11.5.sp,
                     lineHeight = 14.sp,
-                    color = Color.White.copy(alpha = 0.55f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -645,11 +646,15 @@ internal fun SettingsGridCard(
     artwork: @Composable BoxScope.() -> Unit,
 ) {
     val haptics = com.mochyy.mochymusic.ui.component.LocalMochyHaptics.current
-    val bgColor = if (selected) SettingsGridCardSelectedColor else SettingsGridCardColor
+    val colors = MaterialTheme.colorScheme
+    val bgColor = if (selected) colors.primaryContainer else colors.surfaceVariant
+    val isSelected = selected
+    val ink = if (isSelected) colors.onPrimaryContainer else colors.onSurfaceVariant
+    val light = bgColor.luminance() > 0.45f
     Box(
         modifier = modifier
-            .height(SettingsCardHeight)
-            .semantics { this.selected = selected }
+            .heightIn(min = SettingsCardHeight)
+            .semantics { this.selected = isSelected }
             .then(
                 if (transformKey != null) {
                     Modifier.containerTransformSource(
@@ -664,7 +669,7 @@ internal fun SettingsGridCard(
             .background(bgColor)
             .then(
                 if (selected) {
-                    Modifier.border(1.dp, Color.White.copy(alpha = 0.14f), SettingsGridCardShape)
+                    Modifier.border(1.dp, ink.copy(alpha = 0.24f), SettingsGridCardShape)
                 } else {
                     Modifier
                 },
@@ -674,16 +679,18 @@ internal fun SettingsGridCard(
                 onClick()
             },
     ) {
-        artwork()
+        if (light) {
+            Box(Modifier.matchParentSize().graphicsLayer { alpha = 0.17f }) { artwork() }
+        } else artwork()
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = 16.dp, end = 16.dp, bottom = 15.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 15.dp),
         ) {
             Icon(
                 painter = painterResource(iconRes),
                 contentDescription = null,
-                tint = Color.White,
+                tint = ink,
                 modifier = Modifier.size(19.dp),
             )
             Spacer(modifier = Modifier.height(7.dp))
@@ -693,8 +700,8 @@ internal fun SettingsGridCard(
                 fontWeight = FontWeight.Medium,
                 fontSize = 14.5.sp,
                 lineHeight = 18.sp,
-                color = Color.White.copy(alpha = 0.94f),
-                maxLines = 1,
+                color = ink.copy(alpha = 0.94f),
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -709,7 +716,7 @@ internal fun SettingsViewSwitcher(
 ) {
     val haptics = com.mochyy.mochymusic.ui.component.LocalMochyHaptics.current
     val pillWidth = 116.dp
-    val pillHeight = 42.dp
+    val pillHeight = 48.dp
     val innerPad = 4.dp
     val segmentWidth = (pillWidth - innerPad * 2) / 2
     val pillShape = remember(LookShapes.roundness) { RoundedCornerShape(21.dp) }
@@ -741,7 +748,7 @@ internal fun SettingsViewSwitcher(
             modifier = Modifier
                 .size(width = pillWidth, height = pillHeight)
                 .clip(pillShape)
-                .background(Color(0xFF232325)),
+                .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
             // Sliding active pill indicator
             Box(
@@ -752,7 +759,7 @@ internal fun SettingsViewSwitcher(
                         translationX = slideFraction.value * size.width
                     }
                     .clip(thumbShape)
-                    .background(Color(0xFF3E3E42)),
+                    .background(MaterialTheme.colorScheme.primaryContainer),
             )
 
             // Subtle vertical center divider matching the mockup
@@ -761,7 +768,7 @@ internal fun SettingsViewSwitcher(
                     .align(Alignment.Center)
                     .width(1.dp)
                     .height(16.dp)
-                    .background(Color.White.copy(alpha = 0.22f)),
+                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.22f)),
             )
 
             Row(modifier = Modifier.fillMaxSize()) {
@@ -786,7 +793,7 @@ internal fun SettingsViewSwitcher(
                     Icon(
                         imageVector = Icons.Rounded.GridView,
                         contentDescription = null,
-                        tint = Color.White.copy(alpha = if (isGridView) 0.95f else 0.55f),
+                        tint = if (isGridView) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -812,7 +819,7 @@ internal fun SettingsViewSwitcher(
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.FormatListBulleted,
                         contentDescription = null,
-                        tint = Color.White.copy(alpha = if (!isGridView) 0.95f else 0.55f),
+                        tint = if (!isGridView) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -943,6 +950,27 @@ private fun BoxScope.CustomisationsCardArtwork() {
                 }
             },
     )
+}
+
+@Composable
+private fun BoxScope.LyricsCardArtwork() {
+    val accent = MaterialTheme.colorScheme.primary
+    Box(Modifier.matchParentSize().drawWithCache {
+        val unit = minOf(size.width * 0.26f, 108.dp.toPx())
+        val left = size.width - unit - 16.dp.toPx()
+        val top = 18.dp.toPx()
+        val gap = 15.dp.toPx()
+        val stroke = 7.dp.toPx()
+        val muted = accent.copy(alpha = 0.32f)
+        val lengths = floatArrayOf(0.68f, 1f, 0.84f, 0.48f)
+        onDrawBehind {
+            lengths.forEachIndexed { index, fraction ->
+                val y = top + index * gap
+                drawLine(if (index == 1) accent else muted, Offset(left, y),
+                    Offset(left + unit * fraction, y), strokeWidth = stroke, cap = StrokeCap.Round)
+            }
+        }
+    })
 }
 
 @Composable

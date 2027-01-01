@@ -273,6 +273,7 @@ internal val SettingsIndex = listOf(
     SettingsEntry("SonoraKeepScreenOn", "Now playing", NowPlayingSettingsRoute, "keep screen on expanded", R.string.keep_screen_on_when_player_is_expanded),
     SettingsEntry("Remaining time", "Now playing", NowPlayingSettingsRoute, "remaining time left", R.string.sonora_remaining),
     SettingsEntry("Flagship status", "Now playing", NowPlayingSettingsRoute, "status bar hide clock", R.string.sonora_status, highlightKey = TopBarHighlightKey),
+    SettingsEntry("Sonora player preview", "Now playing", NowPlayingSettingsRoute, "sonora player preview layout snapshot", R.string.preview),
     SettingsEntry("SonoraPlayerTheme", "Now playing", NowPlayingSettingsRoute, "sonora theme default legacy simple", R.string.sonora_theme),
     SettingsEntry("SonoraFullBleedKey", "Now playing", NowPlayingSettingsRoute, "sonora full width artwork square cover", R.string.sonora_fullbleed),
     SettingsEntry("SonoraPortraitKey", "Now playing", NowPlayingSettingsRoute, "sonora portrait artwork layout", R.string.sonora_portrait),

@@ -4,6 +4,8 @@ package com.mochyy.mochymusic.ui.screens.settings
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.graphics.luminance
 
 import com.mochyy.mochymusic.modules.skin.SettingsFront
@@ -608,14 +610,17 @@ internal fun CategoryBubble(
         }
         return
     }
+    val isSelected = selected
+    val ink = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
             .clip(CategoryBubbleShape)
             .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
+            .semantics { this.selected = isSelected }
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         contentAlignment = Alignment.CenterStart
     ) {
         Row(
@@ -626,13 +631,13 @@ internal fun CategoryBubble(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.09f)),
+                    .background(ink.copy(alpha = 0.09f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     painter = painterResource(iconRes),
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurface,
+                    tint = ink,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -642,7 +647,7 @@ internal fun CategoryBubble(
                 fontFamily = InterFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 17.sp,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = ink,
             )
         }
     }

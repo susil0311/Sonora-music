@@ -9,7 +9,12 @@ import com.mochyy.mochymusic.constants.SonoraVolumeKey
 import com.mochyy.mochymusic.constants.SonoraDeviceKey
 import com.mochyy.mochymusic.constants.SonoraTogetherKey
 import com.mochyy.mochymusic.constants.SonoraFullBleedKey
-import com.mochyy.mochymusic.constants.SonoraBadgeKey
+import com.mochyy.mochymusic.constants.SonoraHandleKey
+import com.mochyy.mochymusic.constants.SonoraOriginKey
+import com.mochyy.mochymusic.ui.player.PlayerAudioDisplay
+import com.mochyy.mochymusic.ui.player.rememberSonoraAudioDisplay
+import com.mochyy.mochymusic.ui.player.SonoraOrigin
+import com.mochyy.mochymusic.ui.player.SonoraStreamStats
 import com.mochyy.mochymusic.constants.SonoraPreviewKey
 import com.mochyy.mochymusic.constants.SonoraRemainingKey
 import com.mochyy.mochymusic.ui.player.SonoraHeaderTop
@@ -326,10 +331,13 @@ internal fun SonoraStylePreview() {
     val (device) = rememberPreference(SonoraDeviceKey, true)
     val (together) = rememberPreference(SonoraTogetherKey, true)
     val (full) = rememberPreference(SonoraFullBleedKey, false)
-    val (badge) = rememberPreference(SonoraBadgeKey, false)
+    val (display) = rememberSonoraAudioDisplay()
+    val (origin) = rememberPreference(SonoraOriginKey, true)
+    val (handle) = rememberPreference(SonoraHandleKey, true)
     val (preview) = rememberPreference(SonoraPreviewKey, true)
     val (remaining) = rememberPreference(SonoraRemainingKey, true)
-    val top = WindowInsets.stableStatusBars.asPaddingValues().calculateTopPadding() + SonoraHeaderTop
+    val inset = WindowInsets.stableStatusBars.asPaddingValues().calculateTopPadding()
+    val top = inset + SonoraHeaderTop
     val bottom = flagshipBarFootprint() - FlagshipBarHeight + 10.dp
     val bar = SonoraActionHeight + (if (volume) SonoraVolumeHeight + SonoraVolumeGap else 0.dp) +
         (if (device) SonoraDeviceHeight else 0.dp)
@@ -344,6 +352,17 @@ internal fun SonoraStylePreview() {
             CoverArt(if (full) PlayerCoverStyle.EDGE_TO_EDGE else PlayerCoverStyle.SQUARED,
                 track, isPlaying = false, queueIndex = 0, fadeBottom = full)
         }
+        if (handle) Box(
+            Modifier.align(Alignment.TopCenter).padding(top = inset + 6.dp)
+                .size(36.dp, 4.dp).background(Color.White.copy(alpha = 0.55f), RoundedCornerShape(2.dp)),
+        )
+        Column(
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = inset + if (handle) 18.dp else 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (origin) SonoraOrigin(Modifier) {}
+            if (display == PlayerAudioDisplay.HEADER) SonoraStreamStats {}
+        }
         PlayerControlStack(
             sonora = true, volumeVisible = volume, mochySpacer = 0.dp, topReserve = top,
             modifier = Modifier.align(Alignment.BottomCenter).widthIn(max = SonoraPlayerWidth)
@@ -351,9 +370,10 @@ internal fun SonoraStylePreview() {
             details = {
                 Column {
                     Spacer(Modifier.height(20.dp))
-                    SongInfoRow(sonora = true, sonoraBadge = badge)
+                    SongInfoRow(sonora = true, sonoraBadge = display == PlayerAudioDisplay.TITLE)
                     Spacer(Modifier.height(if (preview) 50.dp else 18.dp))
                     PlayerProgressSlider(remainingOverride = remaining, active = false,
+                        onQuality = if (display == PlayerAudioDisplay.TIMELINE) ({}) else null,
                         horizontalPadding = SonoraGutter, sonora = true)
                 }
             },
