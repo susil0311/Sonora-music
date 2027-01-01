@@ -175,7 +175,10 @@ import com.mochyy.mochymusic.ui.screens.recap.rememberRecapTime
 import com.mochyy.mochymusic.core.updater.DiscordUrl
 import com.mochyy.mochymusic.ui.screens.settings.devspace.DevAvatar
 import com.mochyy.mochymusic.ui.screens.settings.devspace.DevPeople
-import com.mochyy.mochymusic.ui.screens.settings.devspace.DevPlaygroundRoute
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.res.pluralStringResource
+import com.mochyy.mochymusic.ui.screens.together.showListenTogetherSheet
 import com.mochyy.mochymusic.ui.screens.settings.devspace.openDevUrl
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.IdCardAspect
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.ProfileIdCard
@@ -238,15 +241,17 @@ private object MochyGreeting {
 /** Where the header is in its pull-down / scratch / recap life. */
 private enum class HeaderStage { Collapsed, Pulling, Expanding, Expanded, Scanning, Invalid, Story }
 
-private val PageCard = Color(0xFF131313)
+private val PageCard: Color
+    @Composable get() = MaterialTheme.colorScheme.surfaceVariant
 private val HeaderSurfaceDark = Color(0xFF0A0A0A)
 private val HeaderSurfaceDots = Color(0xFF161616)
 private val HeaderSurfaceText = Color(0xFF121212)
-private val CardDateShort: DateTimeFormatter = DateTimeFormatter.ofPattern("MM/dd/yy")
 
 @Composable
 fun ProfileScreen(navController: NavController) {
     val context = LocalContext.current
+    val surface = MaterialTheme.colorScheme.background
+    val ink = MaterialTheme.colorScheme.onSurface
     val database = LocalDatabase.current
     val density = LocalDensity.current
     val haptics = LocalHapticFeedback.current
@@ -273,16 +278,9 @@ fun ProfileScreen(navController: NavController) {
     val cardPress = remember { MutableInteractionSource() }
     val cardPressed by cardPress.collectIsPressedAsState()
 
-    var liveAccountName by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(innerTubeCookie) {
-        if (innerTubeCookie.isBlank()) {
-            liveAccountName = null
-            return@LaunchedEffect
-        }
-        com.mochyy.mochymusic.backend.CatalogBackend.cookie = innerTubeCookie
-        com.mochyy.mochymusic.backend.CatalogBackend.accountInfo().onSuccess { liveAccountName = it.name }
-    }
-    val accountName = localUsername.ifBlank { liveAccountName.orEmpty() }
+    val (cachedName) = rememberPreference(com.mochyy.mochymusic.constants.AccountNameKey, "")
+    val accountName = localUsername.ifBlank { cachedName.takeIf { innerTubeCookie.isNotBlank() }.orEmpty() }
+        .ifBlank { stringResource(R.string.profile_greeting_fallback) }
 
     // the onboarding writes the card's number and join date; an install from before it gets them once, here
     LaunchedEffect(cardNumberPref, joinedEpochDay) {
@@ -292,7 +290,9 @@ fun ProfileScreen(navController: NavController) {
     val cardNumber = cardNumberPref.ifBlank { "00000000000" }
     val joinedDate = if (joinedEpochDay >= 0L) LocalDate.ofEpochDay(joinedEpochDay) else LocalDate.now()
     val joinedText = stringResource(R.string.profile_joined_at, joinedDate.format(DateLong))
-    val cardJoinedText = joinedDate.format(CardDateShort)
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val cardJoinedText = stringResource(R.string.sonora_dash_joined,
+        joinedDate.format(remember(locale) { DateTimeFormatter.ofPattern("MMM yyyy", locale) }))
     val photo: Any? = profilePicUri.takeIf { it.isNotBlank() }?.let { if (it.contains("://")) it else "file://$it" }
 
     // keep the morphing card's look current if Edit Profile changes the active profile while the sheet is open
@@ -489,7 +489,7 @@ fun ProfileScreen(navController: NavController) {
     val bottomBarInset = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
 
     // the Mochy page, and over it the profile page when the card has been tapped
-    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+    Box(modifier = Modifier.fillMaxSize().background(surface)) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
@@ -717,6 +717,7 @@ fun ProfileScreen(navController: NavController) {
                                     enabled = stage == HeaderStage.Collapsed,
                                     interactionSource = cardPress,
                                     indication = RemoteFocus,
+                                    onLongClickLabel = stringResource(R.string.sonora_dash_manage),
                                     // holding the card morphs it into the profile sheet, to switch or manage profiles
                                     onLongClick = {
                                         if (expand > 0f) return@combinedClickable
@@ -750,7 +751,7 @@ fun ProfileScreen(navController: NavController) {
                                         anchors = profile.card,
                                         partsAlpha = { if (profile.coversCard) 0f else 1f },
                                         marqueeRunning = { !headerFullyCovered && !profile.holdsPage && !profileSheet.isOpen && !obscured.value },
-                                        showEditHint = false,
+                                        showEditHint = true,
                                         pressed = { cardPressed && stage == HeaderStage.Collapsed && !profileSheet.isOpen },
                                     )
                                 } else {
@@ -777,17 +778,14 @@ fun ProfileScreen(navController: NavController) {
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
-                                .offset { androidx.compose.ui.unit.IntOffset(0, (cardTopCollapsed + cardH + 14.dp.toPx()).roundToInt()) }
-                                .height(30.dp)
-                                .then(
-                                    if (landscape) {
-                                        Modifier.clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = RemoteFocus,
-                                            enabled = stage == HeaderStage.Collapsed,
-                                        ) { recapAsked = true }
-                                    } else Modifier
-                                )
+                                .offset { androidx.compose.ui.unit.IntOffset(0, (cardTopCollapsed + cardH + 5.dp.toPx()).roundToInt()) }
+                                .height(48.dp)
+                                .widthIn(min = 48.dp)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = RemoteFocus,
+                                    enabled = stage == HeaderStage.Collapsed && !headerCovered,
+                                ) { recapAsked = true }
                                 .graphicsLayer {
                                     val cover = if (landscape) 0f else (scrollState.value / collapsedH.coerceAtLeast(1f)).coerceIn(0f, 1f)
                                     alpha = (1f - expand * 4f).coerceIn(0f, 1f) * (1f - cover * 3f).coerceIn(0f, 1f) * contentIn.value
@@ -796,7 +794,7 @@ fun ProfileScreen(navController: NavController) {
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.expand_more),
-                                contentDescription = stringResource(R.string.profile_pull_down_cd),
+                                contentDescription = stringResource(R.string.sonora_dash_recap),
                                 tint = Color.White.copy(alpha = 0.35f),
                                 modifier = Modifier
                                     .size(30.dp)
@@ -865,12 +863,12 @@ fun ProfileScreen(navController: NavController) {
                     val sheetModifier = if (landscape) {
                         Modifier
                             .fillMaxWidth()
-                            .background(Color.Black)
+                            .background(surface)
                     } else {
                         Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(topStart = SheetCornerDp, topEnd = SheetCornerDp))
-                            .background(Color.Black)
+                            .background(surface)
                     }
                     Column(
                         modifier = sheetModifier
@@ -884,7 +882,7 @@ fun ProfileScreen(navController: NavController) {
                             Spacer(Modifier.height(statusBarTop + 30.dp))
                             Text(
                                 text = stringResource(R.string.profile_greeting_format, stringResource(MochyGreeting.currentRes), accountName.ifBlank { stringResource(R.string.profile_greeting_fallback) }),
-                                style = PageTitle,
+                                style = PageTitle.copy(color = ink),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.graphicsLayer { alpha = 1f - collapseProgress.value },
@@ -902,29 +900,14 @@ fun ProfileScreen(navController: NavController) {
                         }
                         val hasUpdate = updateState is com.mochyy.mochymusic.core.updater.UpdateState.Available
 
-                        SectionHeading(stringResource(R.string.profile_section_what_to_do))
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            ActionTile(
-                                iconRes = R.drawable.settings,
-                                label = stringResource(R.string.profile_open_settings),
-                                onClick = { navController.navigate("mochy_settings") },
-                                modifier = Modifier.weight(1f),
-                            )
-                            ActionTile(
-                                iconRes = R.drawable.stats,
-                                label = stringResource(R.string.profile_listening_stats),
-                                onClick = { navController.navigate("stats") },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
                         val menuState = com.mochyy.mochymusic.ui.component.LocalMenuState.current
+                        SectionHeading(stringResource(R.string.sonora_dash_actions))
+                        ProfileActions(navController) { menuState.showListenTogetherSheet(false, navController) }
+                        WeeklyListening { navController.navigate("stats") }
                         val rewrapCard = com.mochyy.mochymusic.ui.component.rememberRewrapHero()
 
                         Spacer(Modifier.height(26.dp))
-                        SectionHeading(stringResource(R.string.profile_section_mochy_stuff))
+                        SectionHeading(stringResource(R.string.sonora_dash_explore))
                         if (rewrapCard != null) {
                             com.mochyy.mochymusic.ui.component.RewrapPillBanner(
                                 card = rewrapCard,
@@ -938,20 +921,9 @@ fun ProfileScreen(navController: NavController) {
                         )
                         Spacer(Modifier.height(12.dp))
                         DeveloperCard(onClick = { zoomOutState.showAboutSheet(onOpenDevSpace = openDevSpace) })
-                        Spacer(Modifier.height(12.dp))
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            SupportTile(
-                                onClick = { zoomOutState.showSupportSheet() },
-                                modifier = Modifier.weight(1f),
-                            )
-                            PlaygroundTile(
-                                onClick = { navController.navigate(DevPlaygroundRoute) },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
+                        Spacer(Modifier.height(26.dp))
+                        SectionHeading(stringResource(R.string.sonora_dash_community))
+                        SupportTile(onClick = { zoomOutState.showSupportSheet() }, modifier = Modifier.fillMaxWidth())
                         Spacer(Modifier.height(12.dp))
                         MascotBannerCard(
                             mascotRes = R.drawable.mochy_discord,
@@ -960,9 +932,7 @@ fun ProfileScreen(navController: NavController) {
                             contentDescription = stringResource(R.string.profile_discord_cd),
                             onClick = { context.openDevUrl(DiscordUrl) },
                         )
-                        Spacer(Modifier.height(12.dp))
-                        SocialsTile(onClick = { navController.navigate(SocialRoutes.Socials) })
-                        Spacer(Modifier.height(180.dp))
+                        Spacer(Modifier.height(bottomBarInset + 24.dp))
                     }
                     },
                 )
@@ -991,10 +961,10 @@ fun ProfileScreen(navController: NavController) {
                             .drawWithCache {
                                 val fade = if (progressiveBar) {
                                     Brush.verticalGradient(
-                                        listOf(Color.Black, Color.Black.copy(alpha = 0.85f), Color.Transparent),
+                                        listOf(surface, surface.copy(alpha = 0.85f), Color.Transparent),
                                     )
                                 } else {
-                                    androidx.compose.ui.graphics.SolidColor(Color.Black.copy(alpha = com.mochyy.mochymusic.ui.component.FlatBarScrimAlpha))
+                                    androidx.compose.ui.graphics.SolidColor(surface.copy(alpha = com.mochyy.mochymusic.ui.component.FlatBarScrimAlpha))
                                 }
                                 onDrawBehind {
                                     drawRect(brush = fade, alpha = collapseProgress.value)
@@ -1017,7 +987,7 @@ fun ProfileScreen(navController: NavController) {
                     Icon(
                         painter = painterResource(R.drawable.ic_mochy_mark),
                         contentDescription = stringResource(R.string.app_name),
-                        tint = Color.White,
+                        tint = if (landscape) Color.White else ink,
                         modifier = Modifier
                             .size(width = 31.dp, height = 34.dp)
                             .graphicsLayer {
@@ -1034,6 +1004,7 @@ fun ProfileScreen(navController: NavController) {
                         Text(
                             text = stringResource(R.string.profile_greeting_format, stringResource(MochyGreeting.currentRes), accountName.ifBlank { stringResource(R.string.profile_greeting_fallback) }),
                             style = PageTitle.copy(
+                            color = ink,
                                 fontSize = 18.sp,
                                 platformStyle = PlatformTextStyle(includeFontPadding = false),
                                 lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
@@ -1206,12 +1177,75 @@ private fun SectionHeading(text: String) {
             fontWeight = FontWeight.Bold,
             fontSize = 20.sp,
             letterSpacing = (-0.5).sp,
-            color = Color(0xFFD6D6D6),
+            color = MaterialTheme.colorScheme.onSurface,
         ),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier.padding(start = 2.dp, bottom = 14.dp),
     )
+}
+
+@Composable
+private fun ProfileActions(navController: NavController, together: () -> Unit) {
+    val narrow = LocalDensity.current.fontScale > 1.35f ||
+        androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 340
+    @Composable
+    fun PairRow(first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit) {
+        if (narrow) {
+            first(Modifier.fillMaxWidth())
+            Spacer(Modifier.height(10.dp))
+            second(Modifier.fillMaxWidth())
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
+                first(Modifier.weight(1f).fillMaxHeight())
+                second(Modifier.weight(1f).fillMaxHeight())
+            }
+        }
+    }
+    PairRow({
+        ActionTile(R.drawable.settings, stringResource(R.string.sonora_dash_settings),
+            { navController.navigate(SettingsListRoute) }, it)
+    }, {
+        ActionTile(R.drawable.stats, stringResource(R.string.profile_listening_stats),
+            { navController.navigate("stats") }, it)
+    })
+    Spacer(Modifier.height(10.dp))
+    PairRow({
+        ActionTile(R.drawable.connect_people, stringResource(R.string.sonora_dash_listen), together, it)
+    }, {
+        ActionTile(R.drawable.ic_mochy_mark, stringResource(R.string.socials_title),
+            { navController.navigate(SocialRoutes.Socials) }, it)
+    })
+}
+
+@Composable
+private fun WeeklyListening(onClick: () -> Unit) {
+    val db = LocalDatabase.current
+    val monday = LocalDate.now().with(java.time.DayOfWeek.MONDAY)
+    val week by remember(db, monday) {
+        db.profileWeek(monday.atStartOfDay(), monday.plusWeeks(1).atStartOfDay())
+    }.collectAsState(initial = null)
+    val summary = week ?: return
+    if (summary.tracks == 0) return
+    val minutes = summary.durationMs / 60000L
+    Spacer(Modifier.height(20.dp))
+    SectionHeading(stringResource(R.string.sonora_dash_week))
+    Column(Modifier.fillMaxWidth().clip(ProfileCardShape)
+        .background(MaterialTheme.colorScheme.secondaryContainer)
+        .clickable(onClick = onClick).padding(18.dp)) {
+        val foreground = MaterialTheme.colorScheme.onSecondaryContainer
+        val time = if (minutes == 0L) stringResource(R.string.sonora_dash_under_minute)
+            else stringResource(R.string.sonora_dash_time, minutes / 60, minutes % 60)
+        val tracks = pluralStringResource(R.plurals.sonora_dash_songs, summary.tracks, summary.tracks)
+        Text("$time  ·  $tracks", fontFamily = InterFontFamily, fontSize = 18.sp,
+            fontWeight = FontWeight.Bold, color = foreground)
+        summary.topArtist?.let { artist ->
+            Text(stringResource(R.string.sonora_dash_artist, artist), modifier = Modifier.padding(top = 5.dp),
+                fontFamily = InterFontFamily, color = foreground.copy(alpha = 0.8f), maxLines = 2,
+                overflow = TextOverflow.Ellipsis)
+        }
+    }
 }
 
 @Composable
@@ -1225,29 +1259,30 @@ private fun ActionTile(
     Column(
         verticalArrangement = Arrangement.SpaceBetween,
         modifier = modifier
-            .height(114.dp)
+            .heightIn(min = 88.dp)
             .tactilePressScale(interaction)
             .clip(ProfileCardShape)
             .background(PageCard)
             .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 18.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Icon(
             painter = painterResource(iconRes),
             contentDescription = null,
-            tint = Color(0xFFD8D8D8),
+            tint = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.size(24.dp),
         )
         Text(
             text = label,
+            modifier = Modifier.padding(top = 8.dp),
             style = TextStyle(
                 fontFamily = InterFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 16.sp,
                 letterSpacing = (-0.3).sp,
-                color = Color(0xFFEAEAEA),
+                color = MaterialTheme.colorScheme.onSurface,
             ),
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -1293,7 +1328,7 @@ private fun MascotBannerCard(
                         fontWeight = FontWeight.Medium,
                         fontSize = 12.sp,
                         letterSpacing = (-0.2).sp,
-                        color = Color(0xFF8E8E8E),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1308,7 +1343,7 @@ private fun MascotBannerCard(
                     fontSize = 22.sp,
                     lineHeight = 25.sp,
                     letterSpacing = (-0.6).sp,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onSurface,
                 ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1347,6 +1382,7 @@ private fun VersionCard(
     val version = remember { parseVersionDisplay(BuildConfig.VERSION_NAME) }
     val interaction = remember { MutableInteractionSource() }
     val watermarkMeasurer = rememberTextMeasurer()
+    val watermarkInk = MaterialTheme.colorScheme.onSurface
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
@@ -1371,7 +1407,7 @@ private fun VersionCard(
                             fontWeight = FontWeight.Black,
                             fontSize = watermarkSizeSp,
                             letterSpacing = (-10f * k).sp,
-                            color = Color.White.copy(alpha = 0.055f),
+                            color = watermarkInk.copy(alpha = 0.055f),
                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                         ),
                         softWrap = false,
@@ -1392,7 +1428,7 @@ private fun VersionCard(
                     Icon(
                         painter = painterResource(R.drawable.ic_mochy_mark),
                         contentDescription = null,
-                        tint = Color(0xFFA0A0A0),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(width = 16.dp, height = 17.5.dp),
                     )
                     Spacer(Modifier.width(8.dp))
@@ -1403,7 +1439,7 @@ private fun VersionCard(
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 15.sp,
                             letterSpacing = (-0.2).sp,
-                            color = Color(0xFFA0A0A0),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         ),
                     )
                 }
@@ -1417,7 +1453,7 @@ private fun VersionCard(
                             fontSize = figureSp(44f * k),
                             lineHeight = figureSp(44f * k),
                             letterSpacing = (-1.9).sp,
-                            color = Color.White,
+                            color = MaterialTheme.colorScheme.onSurface,
                             platformStyle = PlatformTextStyle(includeFontPadding = false),
                         ),
                         maxLines = 1,
@@ -1432,7 +1468,7 @@ private fun VersionCard(
                             fontWeight = FontWeight.Normal,
                             fontSize = figureSp(12.5f * k),
                             letterSpacing = 0.4.sp,
-                            color = Color(0xFFB0B0B0),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         ),
                         maxLines = 1,
                         softWrap = false,
@@ -1533,74 +1569,12 @@ private fun DeveloperCard(onClick: () -> Unit) {
                 fontWeight = FontWeight.Bold,
                 fontSize = 15.sp,
                 letterSpacing = (-0.4).sp,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onSurface,
             ),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-    }
-}
-
-@Composable
-private fun SocialsTile(onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(94.dp)
-            .tactilePressScale(interaction)
-            .clip(ProfileCardShape)
-            .background(PageCard)
-            .drawWithCache {
-                val topStar = buildRoundedStarPath(
-                    center = Offset(size.width * 0.67f, size.height * 0.14f),
-                    outerRadius = size.height * 0.56f,
-                    innerRadius = size.height * 0.27f,
-                    rotationDeg = -18f,
-                )
-                val bottomStar = buildRoundedStarPath(
-                    center = Offset(size.width * 0.90f, size.height * 0.88f),
-                    outerRadius = size.height * 0.62f,
-                    innerRadius = size.height * 0.30f,
-                    rotationDeg = 18f,
-                )
-                onDrawBehind {
-                    drawPath(topStar, color = Color(0xFF3A3522))
-                    drawPath(bottomStar, color = Color(0xFF3A3522))
-                }
-            }
-            .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
-            .padding(horizontal = 22.dp, vertical = 18.dp),
-    ) {
-        Column(modifier = Modifier.align(Alignment.CenterStart)) {
-            Text(
-                text = stringResource(R.string.profile_socials_eyebrow),
-                style = TextStyle(
-                    fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 12.sp,
-                    letterSpacing = (-0.2).sp,
-                    color = Color(0xFF9A9A9A),
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = stringResource(R.string.profile_socials_title),
-                style = TextStyle(
-                    fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 24.sp,
-                    lineHeight = 27.sp,
-                    letterSpacing = (-0.6).sp,
-                    color = Color.White,
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
     }
 }
 
@@ -1612,7 +1586,7 @@ private fun SupportTile(
     val interaction = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
-            .height(112.dp)
+            .heightIn(min = 80.dp)
             .tactilePressScale(interaction)
             .clip(ProfileCardShape)
             .background(PageCard)
@@ -1624,7 +1598,7 @@ private fun SupportTile(
                     rotationDeg = 12f,
                 )
                 onDrawBehind {
-                    drawPath(star, color = Color(0xFF3A3522))
+                    drawPath(star, color = Color(0x38C7952F))
                 }
             }
             .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
@@ -1638,51 +1612,7 @@ private fun SupportTile(
                 fontSize = 16.sp,
                 lineHeight = 19.sp,
                 letterSpacing = (-0.3).sp,
-                color = Color(0xFFEAEAEA),
-            ),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.align(Alignment.BottomStart),
-        )
-    }
-}
-
-@Composable
-private fun PlaygroundTile(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val interaction = remember { MutableInteractionSource() }
-    Box(
-        modifier = modifier
-            .height(112.dp)
-            .tactilePressScale(interaction)
-            .clip(ProfileCardShape)
-            .background(PageCard)
-            .drawWithCache {
-                val tri = buildRoundedPolygonPath(
-                    center = Offset(size.width * 0.88f, size.height * 0.24f),
-                    radius = size.height * 0.56f,
-                    sides = 3,
-                    rotationDeg = -22f,
-                    cornerRatio = 0.28f,
-                )
-                onDrawBehind {
-                    drawPath(tri, color = Color(0xFF282F37))
-                }
-            }
-            .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 16.dp),
-    ) {
-        Text(
-            text = stringResource(R.string.profile_developer_playground),
-            style = TextStyle(
-                fontFamily = InterFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 16.sp,
-                lineHeight = 19.sp,
-                letterSpacing = (-0.3).sp,
-                color = Color(0xFFEAEAEA),
+                color = MaterialTheme.colorScheme.onSurface,
             ),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
@@ -1705,21 +1635,6 @@ private fun buildRoundedStarPath(
         val r = if (i % 2 == 0) outerRadius else innerRadius
         val angle = baseRad - PI / 2.0 + i * (PI / points)
         Offset(center.x + (cos(angle) * r).toFloat(), center.y + (sin(angle) * r).toFloat())
-    }
-    return buildRoundedVertexPath(verts, cornerRatio)
-}
-
-private fun buildRoundedPolygonPath(
-    center: Offset,
-    radius: Float,
-    sides: Int,
-    rotationDeg: Float = 0f,
-    cornerRatio: Float = 0.28f,
-): Path {
-    val baseRad = rotationDeg * (PI / 180.0)
-    val verts = Array(sides) { i ->
-        val angle = baseRad - PI / 2.0 + i * (2.0 * PI / sides)
-        Offset(center.x + (cos(angle) * radius).toFloat(), center.y + (sin(angle) * radius).toFloat())
     }
     return buildRoundedVertexPath(verts, cornerRatio)
 }

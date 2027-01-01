@@ -72,8 +72,21 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.Locale
 
+data class ProfileWeek(val durationMs: Long, val tracks: Int, val topArtist: String?)
+
 @Dao
 interface DatabaseDao {
+    @Query("""
+        SELECT COALESCE(SUM(playTime), 0) AS durationMs, COUNT(DISTINCT songId) AS tracks,
+            (SELECT a.name FROM event e
+             JOIN song_artist_map m ON m.songId = e.songId
+             JOIN artist a ON a.id = m.artistId
+             WHERE e.timestamp >= :start AND e.timestamp < :end AND e.playTime > 0
+             GROUP BY a.id ORDER BY SUM(e.playTime) DESC, a.id LIMIT 1) AS topArtist
+        FROM event WHERE timestamp >= :start AND timestamp < :end AND playTime > 0
+    """)
+    fun profileWeek(start: LocalDateTime, end: LocalDateTime): Flow<ProfileWeek>
+
     @Transaction
     @Query("SELECT * FROM song WHERE inLibrary IS NOT NULL ORDER BY rowId")
     fun songsByRowIdAsc(): Flow<List<Song>>

@@ -151,10 +151,19 @@ internal fun ProfileIdCard(
                             .size(unit * 84f)
                             .flyingPart(anchors, photoAlpha) { this.photo = it }
                             .clip(CircleShape)
-                            .background(if (silver) Color(0xFF5A5A60) else Color(0xFFD0D0D0))
+                            .background(Brush.linearGradient(listOf(Color(0xFF574799), Color(0xFF244C68))))
                             .then(if (onPhotoClick != null) Modifier.clickable(onClick = onPhotoClick) else Modifier),
                         contentAlignment = Alignment.Center,
                     ) {
+                        if (onPhotoClick == null || photo != null) {
+                            val initial = remember(username) {
+                                username.trim().takeIf { it.isNotEmpty() }?.let {
+                                    String(Character.toChars(it.codePointAt(0))).uppercase()
+                                } ?: "♪"
+                            }
+                            Text(initial, color = Color.White, fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.Bold, fontSize = (unit.value * 32f).sp, maxLines = 1)
+                        }
                         if (photo != null) {
                             AsyncImage(
                                 model = photo,

@@ -1,0 +1,19 @@
+<resources>
+    <string name="sonora_dash_actions">Quick actions</string>
+    <string name="sonora_dash_settings">Settings</string>
+    <string name="sonora_dash_listen">Listen Together</string>
+    <string name="sonora_dash_explore">Explore Sonora</string>
+    <string name="sonora_dash_community">Community</string>
+    <string name="sonora_dash_manage">Switch or manage profiles</string>
+    <string name="sonora_dash_recap">Open monthly recap</string>
+    <string name="sonora_dash_joined">Joined %1$s</string>
+    <string name="sonora_dash_week">This week</string>
+    <string name="sonora_dash_time">%1$d h %2$d min</string>
+    <string name="sonora_dash_under_minute">Under a minute</string>
+    <string name="sonora_dash_artist">Top artist · %1$s</string>
+    <plurals name="sonora_dash_songs">
+        <item quantity="one">%1$d song</item>
+        <item quantity="other">%1$d songs</item>
+    </plurals>
+    <string name="sonora_dash_rewrap">Rewrap %1$d</string>
+</resources>

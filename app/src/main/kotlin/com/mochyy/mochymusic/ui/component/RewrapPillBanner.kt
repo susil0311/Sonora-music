@@ -78,7 +78,7 @@ fun RewrapPillBanner(
     val context = LocalContext.current
     val cover1 = remember(card) { card.covers.getOrNull(0) }
     val cover2 = remember(card) { card.covers.getOrNull(1) ?: cover1 }
-    val shortYear = remember(card.year) { (card.year % 100).toString().padStart(2, '0') }
+
 
     // extracts two readable contrasting tones off-main-thread from the top two rewrap covers
     val colors by produceState(initialValue = FallbackColorA to FallbackColorB, cover1, cover2) {
@@ -269,11 +269,11 @@ fun RewrapPillBanner(
                 .padding(start = 20.dp, end = 132.dp),
         ) {
             Text(
-                text = stringResource(R.string.rw_banner_title, shortYear),
+                text = stringResource(R.string.sonora_dash_rewrap, card.year),
                 style = TextStyle(
                     fontFamily = InterFontFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 23.sp,
+                    fontSize = 20.sp,
                     lineHeight = 25.sp,
                     letterSpacing = (-0.04).em,
                     color = Color.White,
