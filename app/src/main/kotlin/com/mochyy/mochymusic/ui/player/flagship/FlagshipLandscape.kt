@@ -412,8 +412,23 @@ internal fun FlagshipLandscape(
                 fadeShare = fadeShare,
             )
 
+            val animatedCover: @Composable () -> Unit = {
+                if (sonoraTheme != null && !onTv && sheetShowing && !editMode) {
+                    com.mochyy.mochymusic.ui.player.LandscapeCanvas(
+                        track = track,
+                        expanded = expanded,
+                        pageProgress = pageProgress,
+                        modifier = Modifier.fillMaxSize().graphicsLayer {
+                            val offset = carousel?.playingOffset ?: 0f
+                            translationX = offset * size.width
+                            alpha = (1f - kotlin.math.abs(offset)).coerceIn(0f, 1f)
+                        },
+                    )
+                }
+            }
             when (look) {
                 CoverLook.SQUARE -> PhoneSquareCover(
+                    animatedCover = animatedCover,
                     restSide = squareSide,
                     restStart = squareStart,
                     compactSide = compactSide,
@@ -455,6 +470,7 @@ internal fun FlagshipLandscape(
                     studioModifier = coverStudioModifier,
                 )
                 CoverLook.FULL, CoverLook.TV_SQUARE -> LandscapeCover(
+                    animatedCover = animatedCover,
                     coverWidth = leftColWidth,
                     thumbnailUrl = track.thumbnailUrl,
                     interactive = interactive,
@@ -941,6 +957,7 @@ private class HorizontalReflectionMesh {
 // rounded square cover that glides cleanly into a smaller upper slot when lyrics or queue open
 @Composable
 private fun BoxScope.PhoneSquareCover(
+    animatedCover: @Composable () -> Unit,
     restSide: Dp,
     restStart: Dp,
     compactSide: Dp,
@@ -1004,6 +1021,7 @@ private fun BoxScope.PhoneSquareCover(
                 modifier = pictureModifier,
             )
         }
+        animatedCover()
     }
 }
 
@@ -1107,6 +1125,7 @@ private fun BoxScope.LandscapeRecord(
 // full edge-to-edge cover down the left, fading smoothly onto its blurred mirror and flagship backdrop on the right
 @Composable
 private fun BoxScope.LandscapeCover(
+    animatedCover: @Composable () -> Unit,
     coverWidth: Dp,
     thumbnailUrl: String?,
     interactive: () -> Boolean,
@@ -1183,6 +1202,7 @@ private fun BoxScope.LandscapeCover(
                 modifier = pictureModifier,
             )
         }
+        animatedCover()
     }
 }
 

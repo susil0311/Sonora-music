@@ -581,7 +581,12 @@ fun MorphingCover(
     // a track that is a video itself plays that video here on its own, sogns only get one when the video background setting asks
     val songIsVideo = currentMetadata?.id == trackInfo.mediaId && currentMetadata?.isVideoSong == true
     val trackIsVideo = !disableVideoAutoplay && songIsVideo
-    val playVideoBackground = if (alternateStyle) miniVideo else forceVideoBackground || playVideoPref || trackIsVideo
+    // Let automatic video fill in only until an animated cover actually renders.
+    // Explicit "See video" always wins, including while the canvas is loading.
+    var liveCanvasShown by remember(trackInfo.mediaId) { mutableStateOf(false) }
+    val preferCanvas = sonoraTheme != null && !alternateStyle && !forceVideoBackground
+    val playVideoBackground = if (alternateStyle) miniVideo else forceVideoBackground ||
+        ((!preferCanvas || !liveCanvasShown) && (playVideoPref || trackIsVideo))
     // a video track's audio is that very video so it lines up with no search, and the full video mode plays its own even with autoplay off
     val videoInfo = rememberSongVideo(
         mediaId = trackInfo.mediaId,
@@ -793,7 +798,6 @@ fun MorphingCover(
 
     // the playing song's video or animated cover is up over its picture; once it has faded in the picture under it stops drawing
     var liveVideoShown by remember(trackInfo.mediaId) { mutableStateOf(false) }
-    var liveCanvasShown by remember(trackInfo.mediaId) { mutableStateOf(false) }
     // each song's own, or the next song counted as covered for the frame before it was asked again
     var liveCovered by remember(trackInfo.mediaId) { mutableStateOf(false) }
     LaunchedEffect(trackInfo.mediaId, liveVideoShown || liveCanvasShown) {
@@ -1084,7 +1088,7 @@ fun MorphingCover(
         }
 
         // behind another style the cover is only the mini player's thumbnail faded out by 40% open, kept composed above that at alpha 0 because building it at 42% was a heavy frame mid close
-        if (trackInfo.thumbnailUrl != null || isDiscStyle) {
+        if (trackInfo.thumbnailUrl != null || isDiscStyle || (sonoraTheme != null && !alternateStyle)) {
             val fullArtBuf = remember { FloatArray(4) }
             val artRectBuf = remember { FloatArray(4) }
             val placedCenter = remember { FloatArray(2) }
@@ -1408,7 +1412,7 @@ fun MorphingCover(
                                 LiveCoverFrame(fullSize = endpointsPx::fillFullArt, box = artShapeFor)
                             }
                             // never run a second animated cover decoder underneath an active youtube video cover
-                            if (!(playing && isVideoActive)) {
+                            if (preferCanvas || !(playing && isVideoActive)) {
                                 PulledClip(frame = liveFrame, pull = pull) { framed ->
                                     CoverCanvasLayer(
                                         trackInfo = info,
@@ -2540,6 +2544,53 @@ private class CanvasMirror {
 
 // the cover's canvas over the picture, built once the open spring has nearly settled and kept until the sheet is down, closing the sheet or opening a page fades it out and it stops playing once gone
 @Composable
+internal fun LandscapeCanvas(
+    track: TrackInfo,
+    expanded: () -> Boolean,
+    pageProgress: () -> Float,
+    modifier: Modifier,
+) {
+    key(track.mediaId) {
+        val open by androidx.compose.runtime.rememberUpdatedState(expanded)
+        val page by androidx.compose.runtime.rememberUpdatedState(pageProgress)
+        CoverCanvasLayer(
+            trackInfo = track,
+            alternateStyle = false,
+            isDiscStyle = false,
+            editMode = false,
+            progressProvider = { if (open()) 1f else 0f },
+            lyricsProgressProvider = { page() },
+            feedsMenu = true,
+            modifier = modifier,
+        )
+    }
+}
+
+// A failed lookup on mobile data must be retried when Wi-Fi becomes available
+// even if the user has stayed on the same track.
+@Composable
+private fun rememberCanvasNetwork(enabled: Boolean): android.net.Network? {
+    if (!enabled) return null
+    val context = LocalContext.current
+    val manager = remember(context) { context.getSystemService(android.net.ConnectivityManager::class.java) }
+        ?: return null
+    var network by remember(manager) { mutableStateOf(manager.activeNetwork) }
+    DisposableEffect(manager) {
+        val callback = object : android.net.ConnectivityManager.NetworkCallback() {
+            override fun onCapabilitiesChanged(n: android.net.Network, caps: android.net.NetworkCapabilities) {
+                network = n.takeIf { caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) }
+            }
+            override fun onLost(n: android.net.Network) {
+                if (network == n) network = null
+            }
+        }
+        val registered = runCatching { manager.registerDefaultNetworkCallback(callback) }.isSuccess
+        onDispose { if (registered) runCatching { manager.unregisterNetworkCallback(callback) } }
+    }
+    return network
+}
+
+@Composable
 private fun CoverCanvasLayer(
     trackInfo: TrackInfo,
     alternateStyle: Boolean,
@@ -2568,26 +2619,36 @@ private fun CoverCanvasLayer(
     LaunchedEffect(feedsMenu, playingSide) { PlayerCanvasPlayback.report(sizeOwner, if (feedsMenu) playingSide else 0) }
     DisposableEffect(Unit) { onDispose { PlayerCanvasPlayback.report(sizeOwner, 0) } }
     val playerConnection = LocalPlayerConnection.current
-    val canvasEnabled = rememberPreference(CanvasThumbnailAnimationKey, defaultValue = true).value && !alternateStyle
+    val canvasEnabled = rememberPreference(CanvasThumbnailAnimationKey, defaultValue = true).value &&
+        !alternateStyle && !isDiscStyle && !com.mochyy.mochymusic.utils.rememberDataSaverActive()
+    val currentProgress by androidx.compose.runtime.rememberUpdatedState(progressProvider)
+    val currentPage by androidx.compose.runtime.rememberUpdatedState(lyricsProgressProvider)
+    val network = rememberCanvasNetwork(canvasEnabled && feedsMenu)
     val canvasWifiOnly by rememberPreference(CanvasWifiOnlyKey, defaultValue = true)
-    var canvasArtwork by remember(trackInfo.mediaId, canvasEnabled, canvasWifiOnly) { mutableStateOf<CanvasArtwork?>(null) }
+    var canvasArtwork by remember(trackInfo.mediaId, trackInfo.title, trackInfo.artist, canvasEnabled, canvasWifiOnly, network) { mutableStateOf<CanvasArtwork?>(null) }
     val currentOnFound by androidx.compose.runtime.rememberUpdatedState(onFound)
-    LaunchedEffect(trackInfo.mediaId, trackInfo.title, trackInfo.artist, canvasEnabled, canvasWifiOnly) {
+    LaunchedEffect(trackInfo.mediaId, trackInfo.title, trackInfo.artist, canvasEnabled, canvasWifiOnly, network) {
         val mediaId = trackInfo.mediaId
         if (!canvasEnabled) currentOnFound?.invoke(false)
         if (!canvasEnabled || mediaId.isBlank() || trackInfo.title.isBlank() || trackInfo.artist.isBlank()) return@LaunchedEffect
 
-        // the song's length tells a studio recording from a live one with the same title
-        val durationSec = playerConnection?.mediaMetadata?.value
-            ?.takeIf { it.id == mediaId }?.duration?.takeIf { it > 0 }
-        canvasArtwork = findPlaybackCanvas(context, mediaId, trackInfo.title, trackInfo.artist, canvasWifiOnly, durationSec)
-        currentOnFound?.invoke(canvasArtwork?.preferredAnimationUrl != null)
+        // Prefetch once, then retry a miss only on a fresh opening of the player.
+        // Do not poll providers during playback or reload a successful match.
+        var first = true
+        snapshotFlow { currentProgress() >= CanvasMountAt }.collect { open ->
+            if (!first && (!open || canvasArtwork?.preferredAnimationUrl != null)) return@collect
+            first = false
+            val durationSec = playerConnection?.mediaMetadata?.value
+                ?.takeIf { it.id == mediaId }?.duration?.takeIf { it > 0 }
+            canvasArtwork = findPlaybackCanvas(context, mediaId, trackInfo.title, trackInfo.artist, canvasWifiOnly, durationSec)
+            currentOnFound?.invoke(canvasArtwork?.preferredAnimationUrl != null)
+        }
     }
 
-    val mountedHolder = remember { booleanArrayOf(false) }
+    val mountedHolder = remember(canvasEnabled, trackInfo.mediaId) { booleanArrayOf(false) }
     val mounted by remember(canvasArtwork, canvasEnabled, isDiscStyle) {
         derivedStateOf {
-            val p = progressProvider()
+            val p = currentProgress()
             val next = when {
                 isDiscStyle || !canvasEnabled || canvasArtwork?.preferredAnimationUrl == null -> false
                 p >= CanvasMountAt -> true
@@ -2601,7 +2662,7 @@ private fun CoverCanvasLayer(
     val appObscured = com.mochyy.mochymusic.LocalAppContentObscured.current
     val playing by remember(editMode, sheetFade) {
         derivedStateOf {
-            !editMode && !appObscured.value && lyricsProgressProvider() < 0.92f && sheetFade(progressProvider()) > 0f
+            !editMode && !appObscured.value && currentPage() < 0.92f && sheetFade(currentProgress()) > 0f
         }
     }
     AnimatedVisibility(
