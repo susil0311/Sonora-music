@@ -340,6 +340,7 @@ internal val LyricsHeaderArtX = 36.dp
 internal val LyricsHeaderArtTopFromStatusBar = 28.dp
 
 private val SquaredCoverCornerRadius = 22.dp
+private val SonoraSleeveCorner = 8.dp
 
 // room between two squared cards while they swipe, so one card leaves whole before the next arrives
 private val SquaredCardGap = 20.dp
@@ -535,6 +536,7 @@ fun MorphingCover(
     coverOffsetProvider: () -> Float = { 0f },
     discoveryPortrait: Boolean = false,
     discoverySleeve: FloatArray? = null,
+    sonoraFadeShare: Float = 0.42f,
     // told when a youtube video starts or stops showing on the cover, so the chevron can offer the full video mode
     onVideoShowingChange: (Boolean) -> Unit = {},
     // the new flagship's moving colours, fed from the picture, the video or the animated cover, and the backdrop when it's set to ambient
@@ -944,8 +946,12 @@ fun MorphingCover(
         // single-slot cache returns the same immutable shape at rest and a fresh instance whenever bounds or corners change
         val shapeCache = remember { ArtShapeCache() }
         val shapeScratch = remember { FloatArray(4) }
+        val squareCorner = if (sonoraTheme != null) SonoraSleeveCorner else SquaredCoverCornerRadius
+        val headerCorner = if (discoveryPortrait) SonoraSleeveCorner else LyricsHeaderCornerRadius
         val artShapeFor: (Float) -> MorphArtShape = remember(
             endpointsPx,
+            squareCorner,
+            headerCorner,
             coverStyle,
             moduleCover,
             density,
@@ -964,15 +970,15 @@ fun MorphingCover(
                 val intoModule = moduleCover && com.mochyy.mochymusic.ui.player.styles.ModuleCoverSlot.rect != null
                 val expandedRadius = when {
                     intoModule -> com.mochyy.mochymusic.ui.player.styles.ModuleCoverSlot.corner
-                    coverStyle == PlayerCoverStyle.SQUARED -> SquaredCoverCornerRadius
+                    coverStyle == PlayerCoverStyle.SQUARED -> squareCorner
                     else -> 0.dp
                 }
                 val grown = coverGrowth(p, endpointsPx.growLate && !intoModule)
                 // a cover that ends up square loses its corners early, while its edges are still melted away, or they and the sheet's own corners get cut out on the cpu every frame
                 val base = lerp(ThumbnailCornerRadius, expandedRadius, if (expandedRadius == 0.dp) (grown / SquareCornersBy).coerceAtMost(1f) else grown)
                 val full = fullness()
-                val corner = if (full >= 1f) base else lerp(lerp(ThumbnailCornerRadius, SquaredCoverCornerRadius, coverGrowth(p, true)), base, full)
-                val radiusPx = with(density) { lerp(corner, LyricsHeaderCornerRadius, lp).toPx() }
+                val corner = if (full >= 1f) base else lerp(lerp(ThumbnailCornerRadius, squareCorner, coverGrowth(p, true)), base, full)
+                val radiusPx = with(density) { lerp(corner, headerCorner, lp).toPx() }
                 val localW = (artW / uScale).coerceAtMost(side)
                 val localH = (artH / uScale).coerceAtMost(side)
                 val left = (side - localW) * 0.5f
@@ -1330,7 +1336,11 @@ fun MorphingCover(
                                     open * foot() * (1f - lyricsProgressProvider()).coerceIn(0f, 1f)
                                 }
                             } else null,
-                            bottomShare = if (frostedCover && coverBlur) FrostedEdgeFadeFraction else CoverEdgeFadeFraction,
+                            bottomShare = when {
+                                sonoraTheme != null && !alternateStyle -> sonoraFadeShare
+                                frostedCover && coverBlur -> FrostedEdgeFadeFraction
+                                else -> CoverEdgeFadeFraction
+                            },
                             inFlight = melting,
                             saturation = { if (!isCard() && (!isDiscStyle || discWeight(progressProvider, lyricsProgressProvider) < 0.5f)) animatedPauseSaturationState.value else 1f },
                             boundsProvider = artShapeFor,
@@ -1543,7 +1553,7 @@ fun MorphingCover(
         // an overlay lands on the open squared cover in a layer of its own, the cover under it never redraws for it
         if (squaredCards || (stage != null && adaptiveCover)) {
             com.mochyy.mochymusic.ui.overlay.OpenCoverEdge(
-                corner = SquaredCoverCornerRadius,
+                corner = squareCorner,
                 place = if (stage == null) endpointsPx::fillFullArt else ({ out -> endpointsPx.cardArt().copyInto(out); Unit }),
                 zoom = coverMagnify,
                 shown = {

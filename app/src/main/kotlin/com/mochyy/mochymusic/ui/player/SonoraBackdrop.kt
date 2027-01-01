@@ -80,13 +80,13 @@ internal fun SonoraBackdrop(
         }?.also { artCache.put(cacheKey, it) }
     }
     Crossfade(art, Modifier.fillMaxSize().background(Color(0xFF18181B)),
-        animationSpec = tween(if (still) 0 else if (reduced) 220 else 380), label = "Sonora cover") { frame ->
+        animationSpec = tween(if (still) 0 else if (reduced) 220 else if (theme == SonoraTheme.DEFAULT) 620 else 380), label = "Sonora cover") { frame ->
         if (frame == null) return@Crossfade
         frame.palette?.let { LegacyDrift(it, reduced || still) }
         frame.mesh?.let { mesh ->
             Canvas(Modifier.fillMaxSize()) {
                 if (size.height > 1f && size.width > 0f) drawMesh(mesh, seam().coerceIn(0f, size.height - 1f), 1f)
-                drawRect(Color.Black.copy(alpha = 0.25f))
+                drawRect(MeshArtworkScrim)
             }
         }
         frame.blur?.let { bitmap ->
@@ -167,7 +167,11 @@ private fun DrawScope.drawMesh(mesh: ArtworkMesh, seamY: Float, alpha: Float) {
     )
 }
 
-/** The shade over the blurred cover, deepening toward the controls at the foot. */
+/** Keep the top of the mesh bright and shade the controls at the foot. */
+private val MeshArtworkScrim = Brush.verticalGradient(
+    listOf(Color.Black.copy(alpha = 0.06f), Color.Black.copy(alpha = 0.30f)),
+)
+
 private val FullArtworkScrim = Brush.verticalGradient(
     0f to Color.Black.copy(alpha = 0.34f),
     0.55f to Color.Black.copy(alpha = 0.48f),

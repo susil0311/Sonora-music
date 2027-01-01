@@ -326,15 +326,13 @@ fun QueueScreen(
                         .padding(start = LyricsHeaderArtX, end = PlayerHorizontalPadding)
                         .padding(top = LyricsHeaderArtTopFromStatusBar, bottom = 10.dp)),
         ) {
-            Box(
+            Spacer(
                 modifier = Modifier
                     .size(if (original) SonoraHeaderArt else LyricsHeaderArtSize)
                     .clip(RoundedCornerShape(10.dp))
                     // With the controls hidden, the first tap brings them back; the next closes.
                     .clickable { if (immersive) immersive = false else onClose() },
-            ) {
-                if (original && !instantQueue) NowPlayingIndicator()
-            }
+            )
             if (headerContent != null) {
                 headerContent()
             } else {

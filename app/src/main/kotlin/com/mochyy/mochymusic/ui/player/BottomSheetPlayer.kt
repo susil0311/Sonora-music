@@ -807,7 +807,8 @@ private fun PlayerSheet(
         val softened = sonoraTheme != com.mochyy.mochymusic.constants.SonoraTheme.SIMPLE
         val railInk = if (!blendControls) null else if (softened) Color(0xFFA8A8A8) else Color(0xFFB0B0B0)
         val buttonInk = if (!blendControls) null else if (softened) Color(0xFFA2A2A2) else Color(0xFFAAAAAA)
-        val squareSleeve = discoveryPortrait && !sonoraFullBleed && !studioEngaged
+        val measuredSleeve = discoveryPortrait && !studioEngaged && (!sonoraFullBleed || (!seeVideo && !videoShowing))
+        val squareSleeve = measuredSleeve && !sonoraFullBleed
         val sleeveTop = statusBarTopInset + SonoraHeaderTop
         var deckHeight by remember(screenHeight, screenWidth) { mutableStateOf(0.dp) }
         val sleeveRoom = (screenHeight - deckHeight - sleeveTop).coerceAtLeast(0.dp)
@@ -820,11 +821,19 @@ private fun PlayerSheet(
                     sleeveSide.toPx(), sleeveSide.toPx())
             }
         }
-        // Keep the square sleeve flush with the sides. Only the artwork and its fade
-        // follow this offset, leaving the slider and controls in their measured slots.
-        val artOffset = if (sonoraLayout && sonoraFullBleed && !sonoraPortrait && !landscapeFlagship) {
-            with(density) { (screenWidth - screenHeight * com.mochyy.mochymusic.ui.player.customize.CoverRegionFraction).toPx().coerceAtMost(0f) }
-        } else 0f
+        // Anchor the banner halfway into the artwork/title gap, just as in the square layout.
+        val bannerBottom = sleeveTop + groupOffset + sleeveSide + 10.dp
+        val bannerReady = measuredSleeve && sonoraFullBleed && deckHeight > 0.dp
+        val defaultCoverHeight = screenHeight * com.mochyy.mochymusic.ui.player.customize.CoverRegionFraction
+        val bannerHeight = when {
+            !bannerReady -> defaultCoverHeight
+            sonoraPortrait -> maxOf(bannerBottom, screenWidth * (4f / 3f))
+            else -> bannerBottom
+        }.coerceIn(screenHeight * com.mochyy.mochymusic.ui.player.customize.MinCoverRegionFraction,
+            screenHeight * com.mochyy.mochymusic.ui.player.customize.MaxCoverRegionFraction)
+        val artOffset = with(density) {
+            (bannerHeight - defaultCoverHeight).toPx()
+        }
         val artShift = remember(artOffset, layoutTweaks) { { layoutTweaks.controlsOffset() + artOffset } }
         val studioStatusTop = WindowInsets.stableStatusBars.asPaddingValues().calculateTopPadding()
         androidx.compose.runtime.SideEffect {
@@ -1141,6 +1150,9 @@ private fun PlayerSheet(
                     coverOffsetProvider = artShift,
                     discoveryPortrait = discoveryPortrait && (sonoraLyricsPage || transition.page == PlayerPage.QUEUE),
                     discoverySleeve = sleeveRect,
+                    sonoraFadeShare = if (bannerReady && bannerHeight > 0.dp) {
+                        0.42f * (bannerBottom / bannerHeight).coerceIn(0f, 1f)
+                    } else 0.42f,
                     onLongPressCover = holdToStudio,
                     studioArtModifier = if (playerStyle.flagshipFamily) {
                         Modifier
@@ -1160,7 +1172,7 @@ private fun PlayerSheet(
                     sonoraTheme = sonoraTheme.takeIf { sonoraLayout },
                     reducedBlur = sonoraReduceBlur && sonoraLayout,
                     ambient = if (!sonoraLayout && (isFlagship || backgroundStyle == PlayerBackgroundStyle.AMBIENT)) ambient else null,
-                    meltExtension = with(density) { (-artOffset).toDp() },
+                    meltExtension = with(density) { (-artOffset).coerceAtLeast(0f).toDp() },
                     frostedCover = isFlagship && !sonoraLayout,
                     coverStage = coverStage,
                     adaptiveCover = adaptiveCover,
@@ -1446,7 +1458,7 @@ private fun PlayerSheet(
                     progressProvider = progressProvider,
                     maxHeight = screenHeight,
                     fadeProvider = coverFoot,
-                    bottomExtension = with(density) { (-artOffset).toDp() },
+                    bottomExtension = with(density) { (-artOffset).coerceAtLeast(0f).toDp() },
                     offsetProvider = artShift,
                 )
                 if (!sonoraLayout || sonoraReduceBlur) ControlsShade(
@@ -1672,7 +1684,7 @@ private fun PlayerSheet(
                     .align(Alignment.BottomCenter)
                     .widthIn(max = if (sonoraLayout) SonoraPlayerWidth else 600.dp)
                     .fillMaxWidth()
-                    .then(if (squareSleeve) Modifier.onSizeChanged { measured ->
+                    .then(if (measuredSleeve) Modifier.onSizeChanged { measured ->
                         deckHeight = with(density) { measured.height.toDp() }
                     } else Modifier)
                     .padding(bottom = belowControls + transportGap.coerceAtLeast(0.dp))
@@ -1704,7 +1716,7 @@ private fun PlayerSheet(
 
                     Box(
                         modifier = Modifier
-                            .then(if (squareSleeve && deckHeight > 0.dp) Modifier.offset(y = -groupOffset) else Modifier)
+                            .then(if (measuredSleeve && deckHeight > 0.dp) Modifier.offset(y = -groupOffset) else Modifier)
                             .sonoraAdd(blendControls, 0.85f)
                             .studioAnchor(studioAnchors) { it.songInfo }
                             .studioMiddleLayer(studioParts) { it.songInfo }
