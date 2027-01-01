@@ -526,16 +526,4 @@
     <string name="sonora_lyrics_standard">Default</string>
     <string name="sonora_appearance_section">Player appearance</string>
     <string name="sonora_controls_section">Player controls</string>
-    <string name="sonora_profile_member_pass">Member pass</string>
-    <string name="sonora_profile_connect">Connect</string>
-    <string name="sonora_profile_rooms">Listen Together</string>
-    <string name="sonora_profile_people">Friends &amp; followers</string>
-    <string name="sonora_profile_shares">Shared playlists</string>
-    <string name="sonora_profile_empty">Playlists you share on your profile will appear here.</string>
-    <string name="sonora_profile_app">App</string>
-    <string name="sonora_profile_recap">Monthly recap</string>
-    <string name="sonora_profile_minutes">%1$s min</string>
-    <string name="sonora_profile_manage">Manage profiles</string>
-    <string name="sonora_profile_joined">Member since %1$s</string>
-    <string name="sonora_profile_ready">Ready to open</string>
 </resources>

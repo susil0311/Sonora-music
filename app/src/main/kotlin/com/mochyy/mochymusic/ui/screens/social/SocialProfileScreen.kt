@@ -383,7 +383,7 @@ private fun BoxScope.Message(text: String, onClick: (() -> Unit)? = null) {
 }
 
 // opens albums, artists, youtube playlists and mochy shared playlists directly inside the app
-internal fun openShare(
+private fun openShare(
     navController: NavController,
     context: android.content.Context,
     sharedPlaylists: SharedPlaylists,

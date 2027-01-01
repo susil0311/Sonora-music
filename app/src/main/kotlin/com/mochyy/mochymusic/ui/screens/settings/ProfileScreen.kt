@@ -17,18 +17,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.layout.heightIn
-import com.mochyy.mochymusic.di.SocialsEntryPoint
-import dagger.hilt.android.EntryPointAccessors
-import com.mochyy.mochymusic.social.SocialAccount
-import com.mochyy.mochymusic.social.PeopleKind
-import com.mochyy.mochymusic.ui.component.PopupSheetHandle
-import com.mochyy.mochymusic.ui.component.SheetLabel
-import com.mochyy.mochymusic.ui.component.SheetOptionRow
-import com.mochyy.mochymusic.ui.component.sheetHandleRoom
-import com.mochyy.mochymusic.ui.screens.together.showListenTogetherSheet
-import com.mochyy.mochymusic.ui.screens.together.showRoomSheet
-import com.mochyy.mochymusic.ui.screens.social.openShare
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -103,6 +92,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -182,9 +172,11 @@ import com.mochyy.mochymusic.ui.screens.recap.recapBarcodeCaption
 import com.mochyy.mochymusic.ui.screens.recap.recapBarcodePayload
 import com.mochyy.mochymusic.ui.screens.recap.recapDots
 import com.mochyy.mochymusic.ui.screens.recap.rememberRecapTime
+import com.mochyy.mochymusic.core.updater.DiscordUrl
 import com.mochyy.mochymusic.ui.screens.settings.devspace.DevAvatar
 import com.mochyy.mochymusic.ui.screens.settings.devspace.DevPeople
 import com.mochyy.mochymusic.ui.screens.settings.devspace.DevPlaygroundRoute
+import com.mochyy.mochymusic.ui.screens.settings.devspace.openDevUrl
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.IdCardAspect
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.ProfileIdCard
 import com.mochyy.mochymusic.ui.screens.social.SocialRoutes
@@ -281,7 +273,7 @@ fun ProfileScreen(navController: NavController) {
     val cardPress = remember { MutableInteractionSource() }
     val cardPressed by cardPress.collectIsPressedAsState()
 
-    var liveAccountName by remember(innerTubeCookie) { mutableStateOf<String?>(null) }
+    var liveAccountName by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(innerTubeCookie) {
         if (innerTubeCookie.isBlank()) {
             liveAccountName = null
@@ -301,7 +293,6 @@ fun ProfileScreen(navController: NavController) {
     val joinedDate = if (joinedEpochDay >= 0L) LocalDate.ofEpochDay(joinedEpochDay) else LocalDate.now()
     val joinedText = stringResource(R.string.profile_joined_at, joinedDate.format(DateLong))
     val cardJoinedText = joinedDate.format(CardDateShort)
-    val memberSince = stringResource(R.string.sonora_profile_joined, joinedDate.format(DateTimeFormatter.ofPattern("MMM yyyy")))
     val photo: Any? = profilePicUri.takeIf { it.isNotBlank() }?.let { if (it.contains("://")) it else "file://$it" }
 
     // keep the morphing card's look current if Edit Profile changes the active profile while the sheet is open
@@ -309,19 +300,6 @@ fun ProfileScreen(navController: NavController) {
         if (profileSheet.isOpen) {
             profileSheet.updateLook(CardLook(accountName, photo, cardNumber, cardJoinedText))
         }
-    }
-
-    fun manageProfiles() {
-        val slot = profile.cardSlot?.takeIf { it.isAttached } ?: return
-        profileSheet.open(
-            popup = zoomOutState,
-            from = Rect(slot.positionInRoot(), slot.size.toSize()),
-            look = CardLook(accountName, photo, cardNumber, cardJoinedText),
-            tiltX = profile.cardTiltX,
-            tiltY = profile.cardTiltY,
-            pressScale = if (cardPressed) 0.965f else 1f,
-            anchors = profile.card,
-        )
     }
 
     // ---- header state -------------------------------------------------------------------------
@@ -739,12 +717,21 @@ fun ProfileScreen(navController: NavController) {
                                     enabled = stage == HeaderStage.Collapsed,
                                     interactionSource = cardPress,
                                     indication = RemoteFocus,
-                                    onLongClickLabel = stringResource(R.string.sonora_profile_manage),
                                     // holding the card morphs it into the profile sheet, to switch or manage profiles
                                     onLongClick = {
                                         if (expand > 0f) return@combinedClickable
+                                        val slot = profile.cardSlot?.takeIf { it.isAttached } ?: return@combinedClickable
+                                        val from = Rect(slot.positionInRoot(), slot.size.toSize())
                                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        manageProfiles()
+                                        profileSheet.open(
+                                            popup = zoomOutState,
+                                            from = from,
+                                            look = CardLook(accountName, photo, cardNumber, cardJoinedText),
+                                            tiltX = profile.cardTiltX,
+                                            tiltY = profile.cardTiltY,
+                                            pressScale = cardPressScaleState.value,
+                                            anchors = profile.card,
+                                        )
                                     },
                                 ) {
                                     if (expand > 0f) return@combinedClickable
@@ -755,11 +742,10 @@ fun ProfileScreen(navController: NavController) {
                             Box(leaning) {
                                 if (!showBack) {
                                     ProfileIdCard(
-                                        username = accountName.ifBlank { stringResource(R.string.profile_greeting_fallback) },
+                                        username = accountName,
                                         photo = photo,
                                         cardNumber = cardNumber,
-                                        joinedText = memberSince,
-                                        midnightPass = true,
+                                        joinedText = cardJoinedText,
                                         showIdCardOf = false,
                                         anchors = profile.card,
                                         partsAlpha = { if (profile.coversCard) 0f else 1f },
@@ -771,7 +757,7 @@ fun ProfileScreen(navController: NavController) {
                                     val range = (recap as? RecapAvailability.Ready)?.stats?.range
                                     val payload = recapBarcodePayload(range)
                                     IdCardBack(
-                                        username = accountName.ifBlank { stringResource(R.string.profile_greeting_fallback) },
+                                        username = accountName,
                                         payload = payload,
                                         caption = recapBarcodeCaption(payload, cardNumber),
                                         scratch = scratch.takeIf { !coatingGone && (stage == HeaderStage.Expanding || stage == HeaderStage.Expanded || stage == HeaderStage.Scanning) },
@@ -894,26 +880,19 @@ fun ProfileScreen(navController: NavController) {
                                 translationY = (1f - contentIn.value) * 60.dp.toPx()
                             },
                     ) {
-                        Spacer(Modifier.height(if (landscape) statusBarTop + 30.dp else 12.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (landscape) {
+                            Spacer(Modifier.height(statusBarTop + 30.dp))
                             Text(
-                                text = stringResource(R.string.profile_greeting_format, stringResource(MochyGreeting.currentRes),
-                                    accountName.ifBlank { stringResource(R.string.profile_greeting_fallback) }) + " ♡",
+                                text = stringResource(R.string.profile_greeting_format, stringResource(MochyGreeting.currentRes), accountName.ifBlank { stringResource(R.string.profile_greeting_fallback) }),
                                 style = PageTitle,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f).graphicsLayer { alpha = 1f - collapseProgress.value },
+                                modifier = Modifier.graphicsLayer { alpha = 1f - collapseProgress.value },
                             )
-                            Box(
-                                Modifier.size(48.dp).clip(CircleShape).background(PageCard)
-                                    .clickable { manageProfiles() },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(painterResource(R.drawable.edit), stringResource(R.string.sonora_profile_manage),
-                                    tint = Color.White, modifier = Modifier.size(19.dp))
-                            }
+                            Spacer(Modifier.height(18.dp))
+                        } else {
+                            Spacer(Modifier.height(26.dp))
                         }
-                        Spacer(Modifier.height(14.dp))
 
                         val openDevSpace: (Int) -> Unit = remember(zoomOutState, navController) {
                             { personIndex ->
@@ -923,27 +902,29 @@ fun ProfileScreen(navController: NavController) {
                         }
                         val hasUpdate = updateState is com.mochyy.mochymusic.core.updater.UpdateState.Available
 
-                        ProfileListeningTiles(navController, recapWaiting) {
-                            if (stage == HeaderStage.Collapsed && !recapAsked) {
-                                scope.launch {
-                                    scrollState.scrollTo(0)
-                                    recapAsked = true
-                                }
-                            }
+                        SectionHeading(stringResource(R.string.profile_section_what_to_do))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            ActionTile(
+                                iconRes = R.drawable.settings,
+                                label = stringResource(R.string.profile_open_settings),
+                                onClick = { navController.navigate("mochy_settings") },
+                                modifier = Modifier.weight(1f),
+                            )
+                            ActionTile(
+                                iconRes = R.drawable.stats,
+                                label = stringResource(R.string.profile_listening_stats),
+                                onClick = { navController.navigate("stats") },
+                                modifier = Modifier.weight(1f),
+                            )
                         }
-                        Spacer(Modifier.height(24.dp))
-                        ProfileConnections(navController)
                         val menuState = com.mochyy.mochymusic.ui.component.LocalMenuState.current
                         val rewrapCard = com.mochyy.mochymusic.ui.component.rememberRewrapHero()
 
                         Spacer(Modifier.height(26.dp))
-                        SectionHeading(stringResource(R.string.sonora_profile_app))
-                        Column(Modifier.fillMaxWidth().clip(ProfileCardShape).background(PageCard)) {
-                            ProfileShortcut(R.drawable.settings, stringResource(R.string.settings)) {
-                                navController.navigate(SettingsListRoute)
-                            }
-                        }
-                        Spacer(Modifier.height(12.dp))
+                        SectionHeading(stringResource(R.string.profile_section_mochy_stuff))
                         if (rewrapCard != null) {
                             com.mochyy.mochymusic.ui.component.RewrapPillBanner(
                                 card = rewrapCard,
@@ -971,6 +952,16 @@ fun ProfileScreen(navController: NavController) {
                                 modifier = Modifier.weight(1f),
                             )
                         }
+                        Spacer(Modifier.height(12.dp))
+                        MascotBannerCard(
+                            mascotRes = R.drawable.mochy_discord,
+                            eyebrow = stringResource(R.string.profile_join_bar_eyebrow),
+                            title = stringResource(R.string.profile_join_bar_title),
+                            contentDescription = stringResource(R.string.profile_discord_cd),
+                            onClick = { context.openDevUrl(DiscordUrl) },
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        SocialsTile(onClick = { navController.navigate(SocialRoutes.Socials) })
                         Spacer(Modifier.height(180.dp))
                     }
                     },
@@ -1224,166 +1215,107 @@ private fun SectionHeading(text: String) {
 }
 
 @Composable
-private fun ProfileListeningTiles(navController: NavController, ready: Boolean, openRecap: () -> Unit) {
-    val database = LocalDatabase.current
-    val total by remember(database) { database.totalListeningTimeMs() }.collectAsState(initial = -1L)
-    val minutes = remember(total) { java.text.NumberFormat.getIntegerInstance().format(total / 60_000L) }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        ListeningTile(
-            modifier = Modifier.weight(1f),
-            title = stringResource(R.string.profile_listening_stats),
-            value = if (total < 0L) null else stringResource(R.string.sonora_profile_minutes, minutes),
-            onClick = { navController.navigate("stats") },
-        )
-        ListeningTile(
-            modifier = Modifier.weight(1f),
-            title = stringResource(R.string.sonora_profile_recap),
-            value = if (ready) stringResource(R.string.sonora_profile_ready) else null,
-            recap = true,
-            onClick = openRecap,
-        )
-    }
-}
-
-@Composable
-private fun ListeningTile(
-    modifier: Modifier,
-    title: String,
-    value: String?,
-    recap: Boolean = false,
+private fun ActionTile(
+    iconRes: Int,
+    label: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val interaction = remember { MutableInteractionSource() }
     Column(
-        modifier.heightIn(min = 124.dp).tactilePressScale(interaction).clip(ProfileCardShape)
+        verticalArrangement = Arrangement.SpaceBetween,
+        modifier = modifier
+            .height(114.dp)
+            .tactilePressScale(interaction)
+            .clip(ProfileCardShape)
             .background(PageCard)
-            .drawWithCache {
-                val moon = Offset(size.width * 0.75f, size.height - 32.dp.toPx())
-                val radius = 19.dp.toPx()
-                val mist = Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF48484E)))
-                onDrawBehind {
-                    if (recap) {
-                        drawRect(mist)
-                        drawCircle(Color.White, radius, moon)
-                        drawCircle(Color(0xFF323237), radius, moon - Offset(radius * 0.32f, radius * 0.26f))
-                    } else {
-                        // A decorative waveform, independent of the actual time total.
-                        val step = size.width / 24f
-                        repeat(21) { i ->
-                            val h = (6 + (i * 13 % 24)).dp.toPx()
-                            val x = (i + 2) * step
-                            drawLine(Color.White.copy(alpha = 0.20f + i * 0.025f),
-                                Offset(x, size.height), Offset(x, size.height - h), step * 0.48f)
-                        }
-                    }
-                }
-            }
             .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
-            .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 54.dp),
+            .padding(horizontal = 18.dp, vertical = 18.dp),
     ) {
-        Text(title, color = Color.White, fontFamily = InterFontFamily, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        if (value != null) {
-            Spacer(Modifier.height(6.dp))
-            Text(value, color = Color.White, fontFamily = InterFontFamily,
-                fontSize = if (recap) 13.sp else 20.sp, fontWeight = FontWeight.Bold)
-        }
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = null,
+            tint = Color(0xFFD8D8D8),
+            modifier = Modifier.size(24.dp),
+        )
+        Text(
+            text = label,
+            style = TextStyle(
+                fontFamily = InterFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp,
+                letterSpacing = (-0.3).sp,
+                color = Color(0xFFEAEAEA),
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
 @Composable
-private fun ProfileConnections(navController: NavController) {
-    val context = LocalContext.current
-    val services = remember(context) {
-        EntryPointAccessors.fromApplication(context.applicationContext, SocialsEntryPoint::class.java)
-    }
-    val account by services.socials().account.collectAsState()
-    val room by services.together().room.collectAsState()
-    val (simulateFork) = rememberPreference(com.mochyy.mochymusic.constants.SimulateForkKey, false)
-    val me = (account as? SocialAccount.SignedIn)?.me?.takeUnless { simulateFork }
-    val menu = com.mochyy.mochymusic.ui.component.LocalMenuState.current
-    val playlists = stringResource(R.string.sonora_profile_shares)
-    SectionHeading(stringResource(R.string.sonora_profile_connect))
-    Column(Modifier.fillMaxWidth().clip(ProfileCardShape).background(PageCard)) {
-        ProfileShortcut(R.drawable.connect_people, stringResource(R.string.sonora_profile_rooms)) {
-            if (room != null) menu.showRoomSheet(navController)
-            else menu.showListenTogetherSheet(false, navController)
-        }
-        ProfileShortcut(R.drawable.person, stringResource(R.string.sonora_profile_people)) {
-            if (me == null) {
-                navController.navigate(SocialRoutes.Socials)
-            } else {
-                var sheet: PopupSheetHandle? = null
-                sheet = menu.showWithHandle(tag = "profile_people") {
-                    val bottom = WindowInsets.stableSystemBars.asPaddingValues().calculateBottomPadding()
-                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                        .padding(top = sheetHandleRoom(), bottom = bottom + 16.dp)) {
-                        SheetLabel(stringResource(R.string.sonora_profile_people))
-                        PeopleKind.entries.forEach { kind ->
-                            val label = when (kind) {
-                                PeopleKind.Followers -> R.string.social_followers_title
-                                PeopleKind.Following -> R.string.social_following_title
-                                PeopleKind.Mutuals -> R.string.social_mutuals_title
-                            }
-                            SheetOptionRow(
-                                title = stringResource(label),
-                                leading = { Icon(painterResource(R.drawable.person), null) },
-                                onClick = {
-                                    sheet?.dismiss()
-                                    navController.navigate(SocialRoutes.people(me.handle, kind))
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        ProfileShortcut(R.drawable.queue_music, playlists) {
-            if (me == null) {
-                navController.navigate(SocialRoutes.Socials)
-            } else {
-                var sheet: PopupSheetHandle? = null
-                sheet = menu.showWithHandle(tag = "profile_playlists") {
-                    val live by services.socials().account.collectAsState()
-                    val shares = (live as? SocialAccount.SignedIn)?.me
-                        ?.takeIf { it.id == me.id }?.shares?.playlists.orEmpty()
-                    val bottom = WindowInsets.stableSystemBars.asPaddingValues().calculateBottomPadding()
-                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                        .padding(top = sheetHandleRoom(), bottom = bottom + 16.dp)) {
-                        SheetLabel(playlists)
-                        if (shares.isEmpty()) {
-                            Text(stringResource(R.string.sonora_profile_empty), modifier = Modifier.padding(16.dp))
-                        }
-                        shares.forEach { share ->
-                            SheetOptionRow(
-                                title = share.title,
-                                leading = { Icon(painterResource(R.drawable.queue_music), null) },
-                                onClick = {
-                                    sheet?.dismiss()
-                                    openShare(navController, context, services.sharedPlaylists(), share)
-                                },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ProfileShortcut(icon: Int, title: String, onClick: () -> Unit) {
+private fun MascotBannerCard(
+    mascotRes: Int,
+    title: String,
+    onClick: () -> Unit,
+    eyebrow: String? = null,
+    contentDescription: String? = null,
+) {
+    val interaction = remember { MutableInteractionSource() }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(94.dp)
+            .tactilePressScale(interaction)
+            .clip(ProfileCardShape)
+            .background(PageCard)
+            .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
+            .padding(start = 16.dp, end = 20.dp),
     ) {
-        Icon(painterResource(icon), null, tint = Color.White, modifier = Modifier.size(21.dp))
-        Text(title, modifier = Modifier.weight(1f), fontFamily = InterFontFamily, fontSize = 16.sp, color = Color.White)
-        Icon(painterResource(R.drawable.navigate_next), null, tint = Color.White.copy(alpha = 0.55f))
+        Image(
+            painter = rememberResourcePainter(mascotRes),
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .align(Alignment.Bottom)
+                .padding(top = 8.dp)
+                .fillMaxHeight()
+                .width(86.dp),
+        )
+        Spacer(Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            if (eyebrow != null) {
+                Text(
+                    text = eyebrow,
+                    style = TextStyle(
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 12.sp,
+                        letterSpacing = (-0.2).sp,
+                        color = Color(0xFF8E8E8E),
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+            }
+            Text(
+                text = title,
+                style = TextStyle(
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 22.sp,
+                    lineHeight = 25.sp,
+                    letterSpacing = (-0.6).sp,
+                    color = Color.White,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
-
 
 private data class VersionDisplay(
     val major: String,
@@ -1607,6 +1539,68 @@ private fun DeveloperCard(onClick: () -> Unit) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
+    }
+}
+
+@Composable
+private fun SocialsTile(onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(94.dp)
+            .tactilePressScale(interaction)
+            .clip(ProfileCardShape)
+            .background(PageCard)
+            .drawWithCache {
+                val topStar = buildRoundedStarPath(
+                    center = Offset(size.width * 0.67f, size.height * 0.14f),
+                    outerRadius = size.height * 0.56f,
+                    innerRadius = size.height * 0.27f,
+                    rotationDeg = -18f,
+                )
+                val bottomStar = buildRoundedStarPath(
+                    center = Offset(size.width * 0.90f, size.height * 0.88f),
+                    outerRadius = size.height * 0.62f,
+                    innerRadius = size.height * 0.30f,
+                    rotationDeg = 18f,
+                )
+                onDrawBehind {
+                    drawPath(topStar, color = Color(0xFF3A3522))
+                    drawPath(bottomStar, color = Color(0xFF3A3522))
+                }
+            }
+            .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
+            .padding(horizontal = 22.dp, vertical = 18.dp),
+    ) {
+        Column(modifier = Modifier.align(Alignment.CenterStart)) {
+            Text(
+                text = stringResource(R.string.profile_socials_eyebrow),
+                style = TextStyle(
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 12.sp,
+                    letterSpacing = (-0.2).sp,
+                    color = Color(0xFF9A9A9A),
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = stringResource(R.string.profile_socials_title),
+                style = TextStyle(
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 24.sp,
+                    lineHeight = 27.sp,
+                    letterSpacing = (-0.6).sp,
+                    color = Color.White,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

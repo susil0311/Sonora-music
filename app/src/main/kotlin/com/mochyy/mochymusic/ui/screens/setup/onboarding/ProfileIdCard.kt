@@ -108,7 +108,6 @@ internal fun ProfileIdCard(
     marqueeRunning: () -> Boolean = { true },
     /** shows a tiny pencil after the number and the name so people see the card can be edited */
     showEditHint: Boolean = false,
-    midnightPass: Boolean = false,
     /** true while a finger is down on the card, the whole card lights up a little */
     pressed: () -> Boolean = { false },
 ) {
@@ -124,7 +123,7 @@ internal fun ProfileIdCard(
             .aspectRatio(IdCardAspect)
             .then(if (anchors != null) Modifier.onPlaced { anchors.root = it } else Modifier)
             .clip(shape)
-            .then(if (silver) Modifier.silverSurface(sheen) else if (midnightPass) Modifier.vinylPass() else Modifier.background(cardSurface))
+            .then(if (silver) Modifier.silverSurface(sheen) else Modifier.background(cardSurface))
             .drawWithContent {
                 drawContent()
                 if (pressed()) drawRect(Color.White.copy(alpha = if (silver) 0.28f else 0.10f))
@@ -139,24 +138,12 @@ internal fun ProfileIdCard(
                     .fillMaxHeight()
                     .padding(start = unit * 20f, top = unit * 15f, end = unit * 10f, bottom = unit * 14f),
             ) {
-                if (midnightPass) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(painterResource(R.drawable.ic_mochy_mark), null, tint = Color.White, modifier = Modifier.size(unit * 18f))
-                        Spacer(Modifier.width(unit * 6f))
-                        Text(stringResource(R.string.app_name), color = Color.White, fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.Bold, fontSize = (unit.value * 16f).sp, maxLines = 1,
-                            modifier = Modifier.weight(1f), overflow = TextOverflow.Ellipsis)
-                        Text(stringResource(R.string.sonora_profile_member_pass).uppercase(), color = bodyText,
-                            fontSize = (unit.value * 9f).sp, letterSpacing = 1.2.sp, maxLines = 1)
-                    }
-                } else {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_mochy_mark),
-                        contentDescription = null,
-                        tint = mutedText,
-                        modifier = Modifier.size(width = unit * 14f, height = unit * 15.5f),
-                    )
-                }
+                Icon(
+                    painter = painterResource(R.drawable.ic_mochy_mark),
+                    contentDescription = null,
+                    tint = mutedText,
+                    modifier = Modifier.size(width = unit * 14f, height = unit * 15.5f),
+                )
                 Spacer(Modifier.weight(1f))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
@@ -175,8 +162,6 @@ internal fun ProfileIdCard(
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize(),
                             )
-                        } else if (midnightPass) {
-                            Icon(painterResource(R.drawable.person), null, tint = Color(0xFF26262A), modifier = Modifier.size(unit * 50f))
                         } else if (onPhotoClick != null) {
                             Icon(
                                 painterResource(R.drawable.add),
@@ -234,7 +219,7 @@ internal fun ProfileIdCard(
                 Spacer(Modifier.weight(1f))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = if (midnightPass) Modifier.fillMaxWidth() else Modifier.align(Alignment.End),
+                    modifier = Modifier.align(Alignment.End),
                 ) {
                     Text(
                         text = stringResource(R.string.profile_card_usr, cardNumber),
@@ -246,23 +231,9 @@ internal fun ProfileIdCard(
                         onTextLayout = { anchors?.numberLayout = it },
                         modifier = Modifier.flyingPart(anchors, partsAlpha) { number = it },
                     )
-                    if (midnightPass) {
-                        Spacer(Modifier.weight(1f))
-                        Box(Modifier.width(unit * 64f).height(unit * 15f).drawWithCache {
-                            val bars = cardNumber.flatMap { digit -> listOf(1, 1 + digit.code % 3, 1 + digit.code % 2) }
-                            val step = size.width / (bars.sum() + bars.size)
-                            onDrawBehind {
-                                var x = 0f
-                                bars.forEach { units ->
-                                    drawRect(bodyText, Offset(x, 0f), androidx.compose.ui.geometry.Size(step * units, size.height))
-                                    x += step * (units + 1)
-                                }
-                            }
-                        })
-                    }
                 }
             }
-            if (!midnightPass) MarqueeStrip(
+            MarqueeStrip(
                 text = "SONORA",
                 color = if (silver) Color(0xFF2B2B30).copy(alpha = 0.78f) else Color(0xFFDCDCDC),
                 background = if (silver) Color.Black.copy(alpha = 0.16f) else Color(0xFF222222),
@@ -436,27 +407,5 @@ private fun Modifier.silverSurface(sheen: () -> Float): Modifier = drawWithCache
             ),
             blendMode = BlendMode.Screen,
         )
-    }
-}
-
-// The card leans as a single layer. Cache the surface independently of the tilt sensor.
-private fun Modifier.vinylPass(): Modifier = drawWithCache {
-    val center = Offset(size.width * 0.91f, size.height * 0.54f)
-    val surface = Brush.sweepGradient(
-        listOf(Color(0xFF161619), Color(0xFF55555B), Color(0xFF19191D),
-            Color(0xFF111114), Color(0xFF48484D), Color(0xFF161619)), center,
-    )
-    val shade = Brush.horizontalGradient(listOf(Color(0xEF101013), Color(0xB0101013), Color.Transparent))
-    val groove = androidx.compose.ui.graphics.drawscope.Stroke(width = 0.55.dp.toPx())
-    onDrawBehind {
-        drawRect(surface)
-        repeat(60) { n ->
-            drawCircle(Color.White.copy(alpha = 0.075f), (n + 4) * size.height / 62f, center, style = groove)
-        }
-        rotate(-28f, center) {
-            drawOval(Color.White.copy(alpha = 0.56f), center - Offset(size.height * 0.78f, size.height * 0.17f),
-                androidx.compose.ui.geometry.Size(size.height * 1.56f, size.height * 0.34f), style = groove)
-        }
-        drawRect(shade)
     }
 }
