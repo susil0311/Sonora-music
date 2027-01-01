@@ -16,4 +16,7 @@
         <item quantity="other">%1$d songs</item>
     </plurals>
     <string name="sonora_dash_rewrap">Rewrap %1$d</string>
+    <string name="sonora_dash_telegram">Developer on Telegram</string>
+    <string name="sonora_dash_github">Sonora on GitHub</string>
+    <string name="sonora_dash_feedback">Feedback and bug reports</string>
 </resources>

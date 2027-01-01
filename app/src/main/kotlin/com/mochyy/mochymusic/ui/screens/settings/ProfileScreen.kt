@@ -17,7 +17,6 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -92,7 +91,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -172,7 +170,6 @@ import com.mochyy.mochymusic.ui.screens.recap.recapBarcodeCaption
 import com.mochyy.mochymusic.ui.screens.recap.recapBarcodePayload
 import com.mochyy.mochymusic.ui.screens.recap.recapDots
 import com.mochyy.mochymusic.ui.screens.recap.rememberRecapTime
-import com.mochyy.mochymusic.core.updater.DiscordUrl
 import com.mochyy.mochymusic.ui.screens.settings.devspace.DevAvatar
 import com.mochyy.mochymusic.ui.screens.settings.devspace.DevPeople
 import androidx.compose.foundation.layout.heightIn
@@ -206,7 +203,6 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
 import com.mochyy.mochymusic.ui.component.RemoteFocus
-import com.mochyy.mochymusic.ui.component.rememberResourcePainter
 
 private object MochyGreeting {
     private fun pick() = listOf(
@@ -925,13 +921,7 @@ fun ProfileScreen(navController: NavController) {
                         SectionHeading(stringResource(R.string.sonora_dash_community))
                         SupportTile(onClick = { zoomOutState.showSupportSheet() }, modifier = Modifier.fillMaxWidth())
                         Spacer(Modifier.height(12.dp))
-                        MascotBannerCard(
-                            mascotRes = R.drawable.mochy_discord,
-                            eyebrow = stringResource(R.string.profile_join_bar_eyebrow),
-                            title = stringResource(R.string.profile_join_bar_title),
-                            contentDescription = stringResource(R.string.profile_discord_cd),
-                            onClick = { context.openDevUrl(DiscordUrl) },
-                        )
+                        CommunityLinks()
                         Spacer(Modifier.height(bottomBarInset + 24.dp))
                     }
                     },
@@ -1289,66 +1279,48 @@ private fun ActionTile(
 }
 
 @Composable
-private fun MascotBannerCard(
-    mascotRes: Int,
-    title: String,
-    onClick: () -> Unit,
-    eyebrow: String? = null,
-    contentDescription: String? = null,
-) {
+private fun CommunityLinks() {
+    val context = LocalContext.current
+    Column(Modifier.fillMaxWidth().clip(ProfileCardShape).background(PageCard)) {
+        CommunityLink(stringResource(R.string.sonora_dash_telegram)) {
+            context.openDevUrl("https://t.me/mikey3op")
+        }
+        CommunityLink(stringResource(R.string.sonora_dash_github)) {
+            context.openDevUrl("https://github.com/susil0311/Sonora-music")
+        }
+        CommunityLink(stringResource(R.string.sonora_dash_feedback)) {
+            context.openDevUrl("https://github.com/susil0311/Sonora-music/issues")
+        }
+    }
+}
+
+@Composable
+private fun CommunityLink(label: String, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .height(94.dp)
+            .heightIn(min = 56.dp)
             .tactilePressScale(interaction)
-            .clip(ProfileCardShape)
-            .background(PageCard)
             .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick)
-            .padding(start = 16.dp, end = 20.dp),
+            .padding(horizontal = 18.dp, vertical = 14.dp),
     ) {
-        Image(
-            painter = rememberResourcePainter(mascotRes),
-            contentDescription = contentDescription,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier
-                .align(Alignment.Bottom)
-                .padding(top = 8.dp)
-                .fillMaxHeight()
-                .width(86.dp),
+        Text(
+            text = label,
+            modifier = Modifier.weight(1f),
+            fontFamily = InterFontFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 16.sp,
+            color = MaterialTheme.colorScheme.onSurface,
         )
-        Spacer(Modifier.width(14.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            if (eyebrow != null) {
-                Text(
-                    text = eyebrow,
-                    style = TextStyle(
-                        fontFamily = InterFontFamily,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 12.sp,
-                        letterSpacing = (-0.2).sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(2.dp))
-            }
-            Text(
-                text = title,
-                style = TextStyle(
-                    fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 22.sp,
-                    lineHeight = 25.sp,
-                    letterSpacing = (-0.6).sp,
-                    color = MaterialTheme.colorScheme.onSurface,
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        Spacer(Modifier.width(12.dp))
+        Icon(
+            painter = painterResource(R.drawable.arrow_downward),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = -135f },
+        )
     }
 }
 
