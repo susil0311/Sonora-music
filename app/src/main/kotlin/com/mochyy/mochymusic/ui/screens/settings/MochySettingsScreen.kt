@@ -91,9 +91,14 @@ internal fun rememberSettingsSearch(query: String): List<SettingsEntry> {
     val context = LocalContext.current
     val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales.toLanguageTags()
     val hidden = hiddenSettings()
-    return androidx.compose.runtime.produceState<List<SettingsEntry>>(emptyList(), context, locale, query, hidden) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { searchSettings(context, query, hidden) }
-    }.value
+    // Never leave a previous query's clickable rows under the new search text.
+    return androidx.compose.runtime.key(context, locale, query, hidden) {
+        androidx.compose.runtime.produceState<List<SettingsEntry>>(emptyList()) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                searchSettings(context, query, hidden)
+            }
+        }.value
+    }
 }
 
 internal val BubbleColor = Color(0xFF1C1C1E)
@@ -113,8 +118,9 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
     val sheets = com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState.current
     val devices = com.mochyy.mochymusic.ui.screens.devices.rememberDevicesLink()
     // on a wide screen the list stays put and its pages open beside it; device integration is a sheet over either
-    val open: (String) -> Unit = remember(navController, pane, sheets, devices) {
+    val open: (String) -> Unit = remember(navController, pane, sheets, devices, focusManager) {
         { route ->
+            focusManager.clearFocus()
             SettingsGridTransition.clearPending()
             when {
                 route == com.mochyy.mochymusic.ui.screens.devices.DeviceIntegrationRoute -> sheets.showDeviceIntegration(devices)
@@ -123,8 +129,9 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
             }
         }
     }
-    val openFromGridCard: (String) -> Unit = remember(navController, pane, sheets, devices) {
+    val openFromGridCard: (String) -> Unit = remember(navController, pane, sheets, devices, focusManager) {
         { route ->
+            focusManager.clearFocus()
             when {
                 route == com.mochyy.mochymusic.ui.screens.devices.DeviceIntegrationRoute -> {
                     SettingsGridTransition.clearPending()
@@ -581,7 +588,7 @@ fun MochySettingsScreen(navController: NavController, pane: SettingsPane? = null
             SearchField(
                 value = query,
                 onValueChange = { updateQuery(it) },
-                onSearch = {},
+                onSearch = { focusManager.clearFocus() },
                 placeholder = stringResource(R.string.settings_search_placeholder),
                 focused = isSearchFocused,
                 onFocusChanged = { isSearchFocused = it },

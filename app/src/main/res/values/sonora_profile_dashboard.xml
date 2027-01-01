@@ -19,4 +19,5 @@
     <string name="sonora_dash_telegram">Developer on Telegram</string>
     <string name="sonora_dash_github">Sonora on GitHub</string>
     <string name="sonora_dash_feedback">Feedback and bug reports</string>
+    <string name="sonora_dash_recap_failed">Couldn’t load your recap. Try again.</string>
 </resources>
