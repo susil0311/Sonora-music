@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -119,13 +120,13 @@ private val BaseCredits =
     listOf(
         CreditEntry(
             name = "vivizzz007",
-            subtitle = "Vivimusic dev, The base of this app",
+            subtitle = "ViviMusic",
             githubUser = "vivizzz007",
             url = "https://github.com/vivizzz007/vivi-music",
         ),
         CreditEntry(
             name = "Mostafa Alagamy",
-            subtitle = "Metrolist dev, The base of vivmusic too",
+            subtitle = "Metrolist",
             githubUser = "mostafaalagamy",
             url = "https://github.com/mostafaalagamy/Metrolist",
         ),
@@ -150,7 +151,7 @@ private val Licenses =
         LicenseEntry(
             tag = "GPL-3.0",
             title = "ViviMusic · GNU General Public License v3.0",
-            subtitle = "by vivizzz007 · base project this app was forked from",
+            subtitle = "by vivizzz007 · ViviMusic",
             url = "https://github.com/vivizzz007/vivi-music/blob/main/LICENSE",
             assetPath = Gpl3Asset,
         ),
@@ -290,9 +291,23 @@ private val Licenses =
 // github redirects username.png straight to the user's current avatar without counting against the api rate limit
 private fun githubAvatarUrl(githubUser: String): String = "https://github.com/$githubUser.png?size=160"
 
+internal enum class InfoSheet { About, Updates }
+
+// Return to the existing page so its scroll position and update state survive.
+internal fun PopupSheetState.returnToInfoSheet(target: InfoSheet): Boolean {
+    val current = frames.lastOrNull { !it.closing } ?: return false
+    if (current.tag == target) return true
+    if (current.tag !is InfoSheet) return false
+    val previous = frames.lastOrNull { !it.closing && it !== current }
+    if (previous?.tag != target) return false
+    dismiss()
+    return true
+}
+
 fun PopupSheetState.showAboutSheet(onOpenDevSpace: (Int) -> Unit = {}) {
+    if (returnToInfoSheet(InfoSheet.About)) return
     val popup = this
-    show(buttonBar = { SheetPrimaryButton(text = stringResource(R.string.done), onClick = popup::dismiss) }) {
+    show(tag = InfoSheet.About, buttonBar = { SheetPrimaryButton(text = stringResource(R.string.done), onClick = popup::dismiss) }) {
         AboutSheetContent(popup = popup, onOpenDevSpace = onOpenDevSpace)
     }
 }
@@ -443,38 +458,38 @@ private fun ColumnScope.AboutSheetContent(
             Spacer(Modifier.height(18.dp))
             SectionHeader(stringResource(R.string.about_actions))
             Spacer(Modifier.height(8.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                AboutPillRow(stringResource(R.string.sonora_updates)) {
+            AboutPair {
+                AboutPillRow(stringResource(R.string.sonora_updates), Modifier.weight(1f).fillMaxHeight()) {
                     popup.showUpdateSheet(com.mochyy.mochymusic.core.updater.UpdateState.Checking, onOpenDevSpace)
                 }
-                AboutPillRow(stringResource(R.string.sonora_support)) { popup.showSupportSheet() }
-                AboutPillRow(stringResource(R.string.sonora_project)) { context.openUrl(GithubRepoUrl) }
-                AboutPillRow(stringResource(R.string.sonora_changelog)) { context.openUrl("$GithubRepoUrl/releases") }
-                AboutPillRow(stringResource(R.string.sonora_bug)) { context.openUrl("$GithubRepoUrl/issues") }
+                AboutPillRow(stringResource(R.string.sonora_changelog), Modifier.weight(1f).fillMaxHeight()) {
+                    context.openUrl("$GithubRepoUrl/releases")
+                }
             }
+            Spacer(Modifier.height(8.dp))
+            AboutPair {
+                AboutPillRow(stringResource(R.string.sonora_project), Modifier.weight(1f).fillMaxHeight()) {
+                    context.openUrl(GithubRepoUrl)
+                }
+                AboutPillRow(stringResource(R.string.sonora_bug), Modifier.weight(1f).fillMaxHeight()) {
+                    context.openUrl("$GithubRepoUrl/issues")
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            AboutPillRow(stringResource(R.string.sonora_support)) { popup.showSupportSheet() }
 
             Spacer(Modifier.height(18.dp))
             SectionHeader(stringResource(R.string.about_meet_lead_dev))
             Spacer(Modifier.height(8.dp))
-            PersonRow(
-                name = stringResource(R.string.sonora_dev),
-                subtitle = stringResource(R.string.sonora_role),
-                avatar = { SonoraDeveloperAvatar(44.dp) },
-                showArrow = true,
-                onClick = { popup.showSonoraDeveloper() },
-            )
-            Spacer(Modifier.height(18.dp))
-            SectionHeader(stringResource(R.string.sonora_legal))
-            Spacer(Modifier.height(8.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                AboutPillRow(stringResource(R.string.sonora_privacy)) {
-                    context.openUrl("https://sonora-music-production.up.railway.app/privacy")
-                }
-                AboutPillRow(stringResource(R.string.sonora_terms)) {
-                    context.openUrl("https://sonora-music-production.up.railway.app/terms")
-                }
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MenuRowSurface)) {
+                PersonRow(
+                    name = stringResource(R.string.sonora_dev),
+                    subtitle = stringResource(R.string.sonora_role),
+                    avatar = { SonoraDeveloperAvatar(64.dp) },
+                    showArrow = true,
+                    onClick = { popup.showSonoraDeveloper() },
+                )
             }
-
             Spacer(Modifier.height(18.dp))
             SectionHeader(stringResource(R.string.about_we_wont_exist))
             Spacer(Modifier.height(8.dp))
@@ -500,14 +515,23 @@ private fun ColumnScope.AboutSheetContent(
                         name = credit.name,
                         subtitle = credit.subtitle,
                         avatar = { GithubAvatar(githubAvatarUrl(credit.githubUser), 44.dp) },
-                        showArrow = false,
+                        showArrow = true,
                         onClick = { context.openUrl(credit.url) },
                     )
                 }
             }
 
             Spacer(Modifier.height(18.dp))
-            SectionHeader(stringResource(R.string.about_license))
+            SectionHeader(stringResource(R.string.sonora_legal))
+            Spacer(Modifier.height(8.dp))
+            AboutPair {
+                AboutPillRow(stringResource(R.string.sonora_privacy), Modifier.weight(1f).fillMaxHeight()) {
+                    context.openUrl("https://sonora-music-production.up.railway.app/privacy")
+                }
+                AboutPillRow(stringResource(R.string.sonora_terms), Modifier.weight(1f).fillMaxHeight()) {
+                    context.openUrl("https://sonora-music-production.up.railway.app/terms")
+                }
+            }
             Spacer(Modifier.height(8.dp))
             val offlineGplTitle = stringResource(R.string.about_license_offline_title)
             val offlineGplEntry =
@@ -694,15 +718,25 @@ private fun SectionHeader(title: String) {
 }
 
 @Composable
+private fun AboutPair(content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        content = content,
+    )
+}
+
+@Composable
 private fun AboutPillRow(
     text: String,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
     Box(
         contentAlignment = Alignment.CenterStart,
         modifier =
-            Modifier
+            modifier
                 .pressBounce(interaction, pressedScale = 0.97f)
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
@@ -782,11 +816,11 @@ private fun PersonRow(
             if (subtitle != null) {
                 Text(
                     text = subtitle,
-                    fontSize = 11.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
                     letterSpacing = (-0.2).sp,
-                    color = Color.White.copy(alpha = 0.65f),
-                    maxLines = 2,
+                    color = Color.White.copy(alpha = 0.8f),
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
