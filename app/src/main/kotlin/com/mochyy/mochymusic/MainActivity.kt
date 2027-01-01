@@ -275,6 +275,9 @@ class MainActivity : ComponentActivity() {
         super.attachBaseContext(com.mochyy.mochymusic.i18n.AppLanguage.wrapActivityContext(newBase))
     }
     companion object {
+        // Returning from the launcher while the service keeps this process alive
+        // must not run the cold-start overlay and its Home loading gate again.
+        private var openedInProcess = false
         private const val ACTION_SEARCH = "com.mochyy.mochymusic.action.SEARCH"
         private const val ACTION_LIBRARY = "com.mochyy.mochymusic.action.LIBRARY"
     }
@@ -496,7 +499,9 @@ class MainActivity : ComponentActivity() {
             finish()
             return
         }
-        introRequested = savedInstanceState == null && intent?.action == Intent.ACTION_MAIN
+        introRequested = !openedInProcess && savedInstanceState == null &&
+            intent?.action == Intent.ACTION_MAIN && !MusicService.isRunning
+        openedInProcess = true
         if (introRequested) LaunchGate.begin() else LaunchGate.skip()
         if (introRequested) {
             animationPreload = lifecycleScope.launch {

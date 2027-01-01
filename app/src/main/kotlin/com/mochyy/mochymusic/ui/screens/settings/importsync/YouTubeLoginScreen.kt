@@ -128,11 +128,17 @@ fun YouTubeLoginWebContent(
             val normalizedDataSyncId = pageId ?: normalizeDataSyncId(rawDataSyncId)
             scope.launch(Dispatchers.IO) {
                 try {
-                    // A second login must never run against the currently open library.
+                    // Register additional logins without tearing down the player.
                     val existing = context.dataStore.data.first()
                     if (!existing[InnerTubeCookieKey].isNullOrBlank() || existing[com.mochyy.mochymusic.importer.YouTubeSessions.key] != null) {
                         withContext(Dispatchers.Main) { clearWebSession(YOUTUBE_SESSION_ORIGINS) }
                         com.mochyy.mochymusic.importer.YouTubeSessions.add(context, cookie, visitorData, rawDataSyncId, pageId, authUser)
+                        val added = CatalogBackend.accountInfo().getOrNull()
+                        if (added != null) com.mochyy.mochymusic.importer.YouTubeSessions.describe(context, cookie, added)
+                        withContext(Dispatchers.Main) {
+                            finished = true
+                            currentOnSignedIn(added)
+                        }
                         return@launch
                     }
                     // account details need the new session, the app would set these from prefs anyway

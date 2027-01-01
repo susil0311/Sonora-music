@@ -54,6 +54,7 @@ class YouTubePlayReporter(
     }
 
     fun onPlayingChanged(isPlaying: Boolean, metadata: MediaMetadata?, durationMs: Long) {
+        if (listen?.let { it.generation != accountGeneration.get() } == true) drop()
         if (listen != null && metadata?.id != null && metadata.id != listen?.videoId) {
             onSongStop()
         }
@@ -112,6 +113,10 @@ class YouTubePlayReporter(
         val dueAtHeardMs = if (listen.counted) listen.reportedAtHeardMs + WATCHTIME_EVERY_MS else countAfterMs
         listen.timer = scope().launch {
             delay((dueAtHeardMs - listen.heardMs).coerceAtLeast(0))
+            if (listen.generation != accountGeneration.get()) {
+                if (this@YouTubePlayReporter.listen === listen) drop()
+                return@launch
+            }
             val nowMs = positionMs()
             endStretch(listen, nowMs)
             report(listen, final = false)
@@ -127,6 +132,7 @@ class YouTubePlayReporter(
     }
 
     private fun report(listen: Listen, final: Boolean) {
+        if (listen.generation != accountGeneration.get()) return
         val sendsPlay = !listen.counted
         val sendsAtr = !listen.atrSent && listen.heardMs >= ATR_AFTER_MS
         val prevReportedSec = listen.reportedAtHeardMs / 1000.0
@@ -143,14 +149,17 @@ class YouTubePlayReporter(
             withContext(if (final) NonCancellable else Dispatchers.IO) {
                 previous?.join()
                 val tracking = listen.tracking.await() ?: return@withContext
+                if (listen.generation != accountGeneration.get()) return@withContext
                 if (sendsPlay) {
                     CatalogBackend.registerPlayback(tracking, listen.cpn)
-                        .onSuccess { recordSentPlay(listen.videoId) }
+                        .onSuccess { if (listen.generation == accountGeneration.get()) recordSentPlay(listen.videoId) }
                         .onFailure(::reportException)
                 }
+                if (listen.generation != accountGeneration.get()) return@withContext
                 if (sendsAtr && !tracking.atrUrl.isNullOrBlank()) {
                     CatalogBackend.reportAtr(tracking, listen.cpn).onFailure(::reportException)
                 }
+                if (listen.generation != accountGeneration.get()) return@withContext
                 if (playedSec > 0.0 || final) {
                     CatalogBackend.reportWatchtime(
                         tracking = tracking,
@@ -167,7 +176,7 @@ class YouTubePlayReporter(
 
     private fun trackingFor(videoId: String): Deferred<StreamTrackingInfo?> {
         val offered = offeredTracking.remove(videoId)
-        if (offered != null &&
+        if (offered != null && offered.generation == accountGeneration.get() &&
             SystemClock.elapsedRealtime() - offered.offeredAt <= TRACKING_FRESH_MS &&
             (!offered.tracking.playbackUrl.isNullOrBlank() || !offered.tracking.watchtimeUrl.isNullOrBlank())
         ) {
@@ -216,6 +225,8 @@ class YouTubePlayReporter(
         }
 
         fun clearSentPlays() {
+            accountGeneration.incrementAndGet()
+            activeVideoId = null
             sentPlays.clear()
         }
 
@@ -225,7 +236,10 @@ class YouTubePlayReporter(
     }
 }
 
+private val accountGeneration = java.util.concurrent.atomic.AtomicLong()
+
 private class Listen(val videoId: String, val lengthMs: Long, val tracking: Deferred<StreamTrackingInfo?>) {
+    val generation = accountGeneration.get()
     val cpn = CatalogBackend.newPlaybackNonce()
     val startedAt = SystemClock.elapsedRealtime()
     var heardMs = 0L
@@ -241,4 +255,4 @@ private class Listen(val videoId: String, val lengthMs: Long, val tracking: Defe
 
 private class Stretch(val fromMs: Long, val toMs: Long)
 
-private class OfferedTracking(val tracking: StreamTrackingInfo, val offeredAt: Long)
+private class OfferedTracking(val tracking: StreamTrackingInfo, val offeredAt: Long, val generation: Long = accountGeneration.get())

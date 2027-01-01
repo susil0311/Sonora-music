@@ -225,7 +225,32 @@ object CatalogBackend {
         if (warmedModule === module) warmedModule = null
     }
 
+    private var changingAccount = false
+
+    // Publish a complete session to the provider, never a mix of two logins.
+    @Synchronized
+    internal fun applyAccount(prefs: androidx.datastore.preferences.core.Preferences) {
+        changingAccount = true
+        try {
+            val sync = prefs[com.mochyy.mochymusic.constants.DataSyncIdKey]
+            pageId = com.mochyy.mochymusic.module.catalog.extractBrandPageId(
+                prefs[com.mochyy.mochymusic.constants.PageIdKey], sync,
+            )
+            dataSyncId = pageId ?: com.mochyy.mochymusic.module.catalog.normalizeDataSyncId(sync)
+            authUser = prefs[com.mochyy.mochymusic.constants.AuthUserKey]?.trim()
+                ?.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
+            visitorData = prefs[com.mochyy.mochymusic.constants.VisitorDataKey]?.takeIf { it != "null" && it.isNotBlank() }
+            accountIsPremium = prefs[com.mochyy.mochymusic.constants.YtAccountIsPremiumKey]
+            cookie = prefs[com.mochyy.mochymusic.constants.InnerTubeCookieKey]?.takeIf { it.isNotBlank() }
+        } finally {
+            changingAccount = false
+        }
+        pushConfig()
+    }
+
+    @Synchronized
     private fun pushConfig() {
+        if (changingAccount) return
         val m = activeModule ?: return
         runCatching {
             m.configureSession(

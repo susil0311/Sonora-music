@@ -70,7 +70,7 @@ object TvProfiles {
     // called by hilt while it builds the database, before anything else reads the library
     fun databaseName(context: Context): String {
         load(context)
-        val name = active()?.dbName ?: com.mochyy.mochymusic.importer.YouTubeSessions.scoped(InternalDatabase.DB_NAME)
+        val name = active()?.dbName ?: com.mochyy.mochymusic.importer.YouTubeSessions.database(InternalDatabase.DB_NAME)
         openedDbName = name
         return name
     }

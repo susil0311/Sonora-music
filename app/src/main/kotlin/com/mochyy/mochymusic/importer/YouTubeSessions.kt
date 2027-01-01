@@ -1,6 +1,9 @@
 package com.mochyy.mochymusic.importer
 
 import android.content.Context
+import com.mochyy.mochymusic.backend.CatalogBackend
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import androidx.datastore.preferences.core.*
 import com.mochyy.mochymusic.constants.*
 import com.mochyy.mochymusic.importer.transfer.TransferRestore
@@ -16,13 +19,22 @@ import java.util.UUID
 internal data class SavedChannel(
     val id: String, val group: String, val email: String, val name: String,
     val handle: String, val avatar: String?, val brand: Boolean, val active: Boolean,
-)
+    private val pageId: String?, private val authUser: String,
+) {
+    fun matches(account: CatalogAccount): Boolean =
+        pageId == extractBrandPageId(account.pageId, account.dataSyncId) &&
+            authUser == account.authUser?.trim().orEmpty().ifBlank { "0" }
+}
 
 // Only public labels leave this object. The entire registry is a SecretPreferences key.
 internal object YouTubeSessions {
     val key = stringPreferencesKey("sonoraYouTubeSessions")
     private const val Original = "original"
+    private val switching = Mutex()
     @Volatile private var slot = Original
+    @Volatile private var library = Original
+    fun database(name: String): String = if (library == Original) name else name + "_" + library
+    fun usingOwnLibrary(): Boolean = library == slot
     fun scoped(name: String): String = if (slot == Original) name else name + "_" + slot
     fun files(context: Context): File = if (slot == Original) context.filesDir
         else File(context.noBackupFilesDir, "youtube/" + slot).apply { mkdirs() }
@@ -48,7 +60,11 @@ internal object YouTubeSessions {
         val row = root.rows().optJSONObject(root.active()) ?: JSONObject().put("group", root.active())
         for (k in fields + state) row.put(k.name, p[k])
         for (k in times) row.put(k.name, p[k])
-        for (k in flags) row.put(k.name, p[k])
+        for (k in flags) {
+            // A temporary hold while another library is open isn't the saved
+            // preference for this channel's own library.
+            if (k != YtSyncHoldKey || root.active() == library) row.put(k.name, p[k])
+        }
         if (row.field(InnerTubeCookieKey).isNotBlank()) root.rows().put(root.active(), row)
         return row
     }
@@ -60,7 +76,7 @@ internal object YouTubeSessions {
             val row = root.rows().getJSONObject(id)
             SavedChannel(id, row.group(), row.field(AccountEmailKey), row.field(AccountNameKey),
                 row.field(AccountChannelHandleKey), row.optString("avatar").ifBlank { null },
-                row.page() != null, id == root.active())
+                row.page() != null, id == root.active(), row.page(), row.field(AuthUserKey).ifBlank { "0" })
         }.toList()
     }
 
@@ -78,15 +94,42 @@ internal object YouTubeSessions {
         }
     }
 
-    // Stage only the target. Old requests and database writes finish under the old identity.
-    private suspend fun stage(context: Context, choose: (JSONObject, JSONObject) -> String) {
-        context.dataStore.edit { p ->
+    private fun activate(p: MutablePreferences, root: JSONObject, id: String) {
+        val row = root.rows().getJSONObject(validSlot(id))
+        check(row.field(InnerTubeCookieKey).isNotBlank())
+        for (k in fields + state) {
+            if (row.has(k.name)) p[k] = row.getString(k.name) else p.remove(k)
+        }
+        for (k in times) if (row.has(k.name)) p[k] = row.getLong(k.name) else p.remove(k)
+        for (k in flags) if (row.has(k.name)) p[k] = row.getBoolean(k.name) else p.remove(k)
+        root.put("active", id)
+        root.remove("pending")
+        p[key] = root.toString()
+    }
+
+    // Room and the playback service stay bound to the open library. Only the
+    // channel's session, cursors and pending sync files change on a normal tap.
+    private suspend fun stage(context: Context, choose: (JSONObject, JSONObject) -> String) = switching.withLock {
+        var target = slot
+        val prefs = context.dataStore.edit { p ->
             val root = registry(p)
             check(!root.has("pending"))
-            val current = snapshot(p, root)
-            val id = choose(root, current)
-            check(root.rows().getJSONObject(id).field(InnerTubeCookieKey).isNotBlank())
-            root.put("pending", id)
+            target = choose(root, snapshot(p, root))
+            root.put("library", library)
+            activate(p, root, target)
+            com.mochyy.mochymusic.playback.YouTubePlayReporter.clearSentPlays()
+            if (target != library) p[YtSyncHoldKey] = true
+        }
+        slot = target
+        CatalogBackend.applyAccount(prefs)
+    }
+
+    suspend fun openOwnLibrary(context: Context) = switching.withLock {
+        context.dataStore.edit { p ->
+            val root = registry(p)
+            check(!root.has("pending") && slot != library && root.active() == slot)
+            snapshot(p, root)
+            root.put("pending", slot)
             p[key] = root.toString()
         }
         withContext(Dispatchers.Main) { TransferRestore.restartToFinish(context.applicationContext) }
@@ -150,20 +193,15 @@ internal object YouTubeSessions {
     suspend fun start(context: Context) {
         val root = registry(context.dataStore.data.first())
         slot = root.active()
+        library = validSlot(root.optString("library", slot))
         if (!root.has("pending")) return
+        val target = validSlot(root.getString("pending"))
         context.dataStore.edit { p ->
             val data = registry(p)
-            val id = validSlot(data.getString("pending"))
-            val row = data.rows().getJSONObject(id)
-            for (k in fields + state) {
-                if (row.has(k.name)) p[k] = row.getString(k.name) else p.remove(k)
-            }
-            for (k in times) if (row.has(k.name)) p[k] = row.getLong(k.name) else p.remove(k)
-            for (k in flags) if (row.has(k.name)) p[k] = row.getBoolean(k.name) else p.remove(k)
-            data.put("active", id)
-            data.remove("pending")
-            p[key] = data.toString()
+            data.put("library", target)
+            activate(p, data, target)
         }
-        slot = root.getString("pending")
+        slot = target
+        library = target
     }
 }

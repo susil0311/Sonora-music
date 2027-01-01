@@ -21,7 +21,6 @@ import com.mochyy.mochymusic.importer.LinkImporter
 import com.mochyy.mochymusic.importer.MusicImportService
 import com.mochyy.mochymusic.importer.MochyCsvExporter
 import com.mochyy.mochymusic.importer.ParsedImport
-import com.mochyy.mochymusic.importer.YouTubeAccountSwitch
 import com.mochyy.mochymusic.importer.YouTubeSyncManager
 import com.mochyy.mochymusic.importer.YtSyncState
 import com.mochyy.mochymusic.importer.parseImportCsv
@@ -34,6 +33,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -198,12 +198,26 @@ class ImportSyncViewModel @Inject constructor(
     private val _ytAvatar = MutableStateFlow<String?>(null)
     val ytAvatar: StateFlow<String?> = _ytAvatar.asStateFlow()
 
+    private var accountJob: Job? = null
+
     fun loadYouTubeAccounts() {
-        viewModelScope.launch(Dispatchers.IO) {
-            val accounts = markCurrent(CatalogBackend.accounts().getOrNull().orEmpty())
-            _ytAccounts.value = accounts
-            _ytAvatar.value = accounts.firstOrNull { it.selected }?.thumbnailUrl
-                ?: CatalogBackend.accountInfo().getOrNull()?.thumbnailUrl
+        accountJob?.cancel()
+        _ytAccounts.value = null
+        accountJob = viewModelScope.launch {
+            val ready = kotlinx.coroutines.withTimeoutOrNull(5_000L) {
+                CatalogBackend.isAvailable.first { it }
+            } == true
+            val accounts = if (ready) withContext(Dispatchers.IO) {
+                val first = CatalogBackend.accounts().getOrNull()
+                if (!first.isNullOrEmpty()) first else {
+                    kotlinx.coroutines.delay(700)
+                    CatalogBackend.accounts().getOrNull().orEmpty()
+                }
+            } else emptyList()
+            val marked = markCurrent(accounts)
+            _ytAccounts.value = marked
+            _ytAvatar.value = marked.firstOrNull { it.selected }?.thumbnailUrl
+                ?: withContext(Dispatchers.IO) { CatalogBackend.accountInfo().getOrNull()?.thumbnailUrl }
         }
     }
 
@@ -212,16 +226,22 @@ class ImportSyncViewModel @Inject constructor(
         val authUser = CatalogBackend.authUser ?: "0"
         val pageId = CatalogBackend.pageId
         val current = accounts.filter { (it.authUser ?: "0") == authUser && extractBrandPageId(it.pageId, it.dataSyncId) == pageId }
-        if (current.size != 1) return accounts
+        if (current.size != 1) return accounts.map { it.copy(selected = false) }
         return accounts.map { it.copy(selected = it === current.first()) }
     }
 
     fun switchYouTubeAccount(account: CatalogAccount, onSwitched: () -> Unit) {
         if (_ytSwitchingTo.value != null) return
+        accountJob?.cancel()
         _ytSwitchingTo.value = account
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 com.mochyy.mochymusic.importer.YouTubeSessions.channel(context, account)
+                withContext(Dispatchers.Main) {
+                    refreshYouTubeMeta()
+                    loadYouTubeAccounts()
+                    onSwitched()
+                }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
                     android.widget.Toast.makeText(context, R.string.yt_login_failed, android.widget.Toast.LENGTH_SHORT).show()

@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.module.catalog.CatalogAccount
+import com.mochyy.mochymusic.module.catalog.extractBrandPageId
 import com.mochyy.mochymusic.ui.component.PopupSheetHandle
 import com.mochyy.mochymusic.ui.component.PopupSheetState
 import com.mochyy.mochymusic.ui.component.RemoteFocus
@@ -98,10 +99,23 @@ private fun ColumnScope.YouTubeAccountsList(viewModel: ImportSyncViewModel, onSw
         val live by viewModel.liveSyncState.collectAsState()
         var removing by remember { mutableStateOf<String?>(null) }
         var opening by remember { mutableStateOf<String?>(null) }
+        var confirmLibrary by remember { mutableStateOf(false) }
         val busy = switching != null || opening != null || sync.running ||
             live.overallStatus is com.mochyy.mochymusic.utils.SyncStatus.Syncing
-        Text(if (sync.running) "Wait for sync to finish" else "Switching reopens Sonora with a separate library.",
+        Text(if (sync.running) "Wait for sync to finish" else "Switching keeps playback and this library open. Automatic sync pauses when using another library.",
             color = Onb.Muted, fontSize = 13.sp)
+        if (!YouTubeSessions.usingOwnLibrary() && saved.any { it.active }) {
+            Text(if (confirmLibrary) "Restart and stop playback to open this account’s library" else "Open this account’s separate library",
+                color = Color.White, fontSize = 14.sp,
+                modifier = Modifier.clickable(enabled = !busy) {
+                    if (!confirmLibrary) confirmLibrary = true else scope.launch {
+                        runCatching { YouTubeSessions.openOwnLibrary(context) }.onFailure {
+                            confirmLibrary = false
+                            android.widget.Toast.makeText(context, R.string.yt_login_failed, 0).show()
+                        }
+                    }
+                }.padding(vertical = 12.dp))
+        }
         Column(
             Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -136,7 +150,11 @@ private fun ColumnScope.YouTubeAccountsList(viewModel: ImportSyncViewModel, onSw
                             .background(ProfileRowSurface).clickable(enabled = !busy && !channel.active) {
                                 opening = channel.id
                                 scope.launch {
-                                    runCatching { YouTubeSessions.select(context, channel.id) }.onFailure {
+                                    runCatching { YouTubeSessions.select(context, channel.id) }.onSuccess {
+                                        viewModel.refreshYouTubeMeta()
+                                        viewModel.loadYouTubeAccounts()
+                                        onSwitched()
+                                    }.onFailure {
                                         opening = null
                                         android.widget.Toast.makeText(context, R.string.yt_login_failed, 0).show()
                                     }
@@ -160,8 +178,12 @@ private fun ColumnScope.YouTubeAccountsList(viewModel: ImportSyncViewModel, onSw
                 }
                 if (active) {
                     if (accounts == null) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White)
+                    if (accounts?.isEmpty() == true) {
+                        Text("Couldn’t load YouTube channels. Tap to retry.", color = Onb.Muted,
+                            modifier = Modifier.clickable(enabled = !busy) { viewModel.loadYouTubeAccounts() }.padding(12.dp))
+                    }
                     accounts.orEmpty().filterNot { candidate ->
-                        candidate.selected || channels.any { !candidate.handle.isNullOrBlank() && it.handle == candidate.handle }
+                        channels.any { it.matches(candidate) }
                     }.forEach { account ->
                         AccountRow(account, switching == account,
                             if (busy) null else ({ viewModel.switchYouTubeAccount(account, onSwitched) }))
@@ -206,7 +228,8 @@ private fun AccountRow(account: CatalogAccount, busy: Boolean, onClick: (() -> U
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            (account.handle ?: account.email)?.let { line ->
+            val kind = if (extractBrandPageId(account.pageId, account.dataSyncId) != null) "Brand account" else "Personal"
+        listOfNotNull(kind, account.handle ?: account.email).joinToString(" · ").let { line ->
                 Text(
                     line,
                     color = Onb.Muted,

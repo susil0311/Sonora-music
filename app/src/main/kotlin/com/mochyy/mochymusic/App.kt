@@ -26,8 +26,6 @@ import coil3.request.crossfade
 import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.module.catalog.CatalogLocale
 import com.mochyy.mochymusic.module.catalog.IpVersion
-import com.mochyy.mochymusic.module.catalog.extractBrandPageId
-import com.mochyy.mochymusic.module.catalog.normalizeDataSyncId
 import com.mochyy.mochymusic.constants.*
 import com.mochyy.mochymusic.di.ApplicationScope
 import com.mochyy.mochymusic.i18n.AppLanguage
@@ -285,60 +283,34 @@ class App : Application(), SingletonImageLoader.Factory {
                     com.mochyy.mochymusic.utils.OfflineMode.set(offline)
                 }
 
-                val visitorData = prefs[VisitorDataKey]
-                if (!initialized || visitorData != lastVisitor) {
-                    lastVisitor = visitorData
-                    val cleaned = visitorData?.takeIf { it != "null" && it.isNotBlank() }
-                    if (cleaned != null) {
-                        CatalogBackend.visitorData = cleaned
-                    } else {
-                        // fetch visitor data in its own coroutine so network stalls never block subsequent settings updates
-                        applicationScope.launch(Dispatchers.IO) {
-                            CatalogBackend.refreshVisitorData().getOrNull()?.let { newVisitorData ->
-                                CatalogBackend.visitorData = newVisitorData
-                                runCatching { dataStore.edit { settings -> settings[VisitorDataKey] = newVisitorData } }
-                            }
-                        }
-                    }
+                val visitor = prefs[VisitorDataKey]
+                val refreshVisitor = (!initialized || visitor != lastVisitor) && (visitor.isNullOrBlank() || visitor == "null")
+                val login = prefs[InnerTubeCookieKey]
+                if (!initialized || login != lastCookie || visitor != lastVisitor ||
+                    prefs[DataSyncIdKey] != lastDataSyncId || prefs[PageIdKey] != lastPageId ||
+                    prefs[AuthUserKey] != lastAuthUser || prefs[YtAccountIsPremiumKey] != lastPremium) {
+                    lastCookie = login
+                    lastVisitor = visitor
+                    lastDataSyncId = prefs[DataSyncIdKey]
+                    lastPageId = prefs[PageIdKey]
+                    lastAuthUser = prefs[AuthUserKey]
+                    lastPremium = prefs[YtAccountIsPremiumKey]
+                    CatalogBackend.applyAccount(prefs)
                 }
-
-                val dataSyncId = prefs[DataSyncIdKey]
-                val rawPageId = prefs[PageIdKey]
-                if (!initialized || dataSyncId != lastDataSyncId || rawPageId != lastPageId) {
-                    lastDataSyncId = dataSyncId
-                    lastPageId = rawPageId
-                    val resolvedPageId = extractBrandPageId(rawPageId, dataSyncId)
-                    CatalogBackend.pageId = resolvedPageId
-                    CatalogBackend.dataSyncId = resolvedPageId ?: normalizeDataSyncId(dataSyncId)
-                }
-
-                val authUser = prefs[AuthUserKey]
-                if (!initialized || authUser != lastAuthUser) {
-                    lastAuthUser = authUser
-                    CatalogBackend.authUser = authUser?.trim()?.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
-                }
-
                 val useLoginForBrowse = prefs[UseLoginForBrowse] ?: true
                 if (!initialized || useLoginForBrowse != lastUseLoginForBrowse) {
                     lastUseLoginForBrowse = useLoginForBrowse
                     CatalogBackend.useLoginForBrowse = useLoginForBrowse
                 }
-
-                val cookie = prefs[InnerTubeCookieKey]
-                if (!initialized || cookie != lastCookie) {
-                    lastCookie = cookie
-                    try {
-                        CatalogBackend.cookie = cookie?.takeIf { it.isNotBlank() }
-                    } catch (e: Exception) {
-                        Timber.e(e, "Could not parse cookie. Clearing existing cookie.")
-                        forgetAccount(this@App)
+                if (refreshVisitor) applicationScope.launch(Dispatchers.IO) {
+                    CatalogBackend.refreshVisitorData().getOrNull()?.let { fresh ->
+                        runCatching {
+                            dataStore.edit { current ->
+                                if (current[InnerTubeCookieKey] == login && current[VisitorDataKey] == visitor &&
+                                    current[PageIdKey] == prefs[PageIdKey]) current[VisitorDataKey] = fresh
+                            }
+                        }
                     }
-                }
-
-                val isPremium = prefs[YtAccountIsPremiumKey]
-                if (!initialized || isPremium != lastPremium) {
-                    lastPremium = isPremium
-                    CatalogBackend.accountIsPremium = isPremium
                 }
 
                 val localeKey = prefs[ContentCountryKey] to prefs[ContentLanguageKey]
