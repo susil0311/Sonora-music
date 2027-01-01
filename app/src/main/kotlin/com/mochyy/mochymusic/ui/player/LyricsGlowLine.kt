@@ -330,6 +330,7 @@ fun LyricsGlowLine(
     val sweepsWords = !words.isNullOrEmpty() && leadText.isNotEmpty()
     val hasRuby = !ruby.isNullOrEmpty()
     val tamil = sonoraTypography && remember(leadText) { leadText.any { it.code in 0x0B80..0x0BFF } }
+    val rowPadding = if (tamil) insets.top - 1.dp else insets.top
     val swept = remember(leadText, words, entry.syllables, sonoraMotion, sonoraClock) {
         if (sonoraMotion && sonoraClock != null && !words.isNullOrEmpty()) {
             com.mochyy.mochymusic.ui.player.sonora.timedLine(leadText, words, entry.syllables != null)
@@ -388,8 +389,8 @@ fun LyricsGlowLine(
             .padding(
                 start = insets.start,
                 end = insets.end,
-                top = insets.top,
-                bottom = insets.top,
+                top = rowPadding,
+                bottom = rowPadding,
             )
             .graphicsLayer {
                 if (blend == null) this.alpha = alphaState.value
