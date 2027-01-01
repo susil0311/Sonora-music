@@ -2,6 +2,8 @@
 
 package com.mochyy.mochymusic.ui.screens.settings
 
+import androidx.compose.material3.MaterialTheme
+
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -87,7 +89,6 @@ internal val SettingsGridCardCornerRadius = 20.dp
 private val SettingsGridCardShape by squarable { RoundedCornerShape(SettingsGridCardCornerRadius) }
 private val SettingsGridCardColor = Color(0xFF171718)
 private val SettingsGridCardSelectedColor = Color(0xFF2B2B2F)
-private val SettingsSectionLabelColor = Color(0xFFAEAEB2)
 private val SettingsCardHeight = 108.dp
 private val SettingsGridGap = 10.dp
 
@@ -221,6 +222,18 @@ internal fun LazyListScope.settingsGridItems(
                 artwork = { CustomisationsCardArtwork() },
             )
         }
+    }
+
+    item(key = "grid_lyrics", contentType = "grid_lyrics") {
+        SettingsGridCard(
+            title = stringResource(R.string.settings_section_lyrics),
+            iconRes = R.drawable.lyrics,
+            selected = selected == LyricsSettingsRoute,
+            transformKey = if (enableExpandTransform) settingsCardTransformKey(LyricsSettingsRoute) else null,
+            onClick = { openFromGridCard(LyricsSettingsRoute) },
+            modifier = itemModifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = SettingsGridGap),
+            artwork = { NowPlayingCardArtwork() },
+        )
     }
 
     item(key = "grid_player_manager", contentType = "grid_pair") {
@@ -418,6 +431,15 @@ internal fun SettingsGridContent(
                 modifier = Modifier.fillMaxWidth(),
                 artwork = { CustomisationsCardArtwork() },
             )
+            SettingsGridCard(
+                title = stringResource(R.string.settings_section_lyrics),
+                iconRes = R.drawable.lyrics,
+                selected = selected == LyricsSettingsRoute,
+                transformKey = if (enableExpandTransform) settingsCardTransformKey(LyricsSettingsRoute) else null,
+                onClick = { openFromGridCard(LyricsSettingsRoute) },
+                modifier = Modifier.fillMaxWidth(),
+                artwork = { NowPlayingCardArtwork() },
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(SettingsGridGap),
@@ -541,7 +563,7 @@ private fun SettingsGridSectionTitle(
         fontWeight = FontWeight.Medium,
         fontSize = 14.sp,
         lineHeight = 18.sp,
-        color = SettingsSectionLabelColor,
+        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.72f),
         modifier = Modifier.padding(top = topPadding, bottom = 10.dp),
     )
 }
@@ -627,6 +649,7 @@ internal fun SettingsGridCard(
     Box(
         modifier = modifier
             .height(SettingsCardHeight)
+            .semantics { this.selected = selected }
             .then(
                 if (transformKey != null) {
                     Modifier.containerTransformSource(

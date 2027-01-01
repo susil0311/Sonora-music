@@ -83,11 +83,33 @@ const val TopBarHighlightKey = "Top Bar on player"
 // the same for its bottom bar card
 const val BottomBarHighlightKey = "Bottom Bar on player"
 
+const val LyricsSettingsRoute = "lyrics_settings"
+
+@Composable
+fun LyricsSettingsScreen(navController: NavController) {
+    val (style) = rememberEnumPreference(com.mochyy.mochymusic.constants.PlayerStyleKey, com.mochyy.mochymusic.constants.PlayerStyle.FLAGSHIP)
+    val sonora = !com.mochyy.mochymusic.ui.utils.isTvLayout() && style == com.mochyy.mochymusic.constants.PlayerStyle.SONORA
+    var query by remember { mutableStateOf("") }
+    SubSettingsScaffold(
+        title = stringResource(R.string.settings_section_lyrics),
+        onBack = { navController.navigateUp() },
+        searchBar = { SubSettingsSearchBar(query = query, onQueryChange = { query = it }) },
+    ) {
+        SettingsSection(title = null, items = lyricsSourceItems(navController).matching(query))
+        if (sonora) SettingsSection(stringResource(R.string.sonora_style_name), listOf(
+            sonoraToggle(com.mochyy.mochymusic.constants.SonoraPreviewKey, true, R.string.sonora_preview, "SonoraPreviewKey"),
+            sonoraToggle(com.mochyy.mochymusic.constants.SonoraLyricsKey, true, R.string.sonora_lyrics, "SonoraLyrics"),
+        ).matching(query))
+        SettingsSection(stringResource(R.string.settings_section_lyrics), lyricsItems(sonora).matching(query))
+        Spacer(Modifier.height(140.dp))
+    }
+}
+
 // settings > now playing: what the open player shows around the song, its badge, lyrics, videos and canvas
 @Composable
 fun NowPlayingSettingsScreen(navController: NavController) {
     val (playerStyle) = rememberEnumPreference(com.mochyy.mochymusic.constants.PlayerStyleKey, com.mochyy.mochymusic.constants.PlayerStyle.FLAGSHIP)
-    val sonora = playerStyle == com.mochyy.mochymusic.constants.PlayerStyle.SONORA
+    val sonora = !com.mochyy.mochymusic.ui.utils.isTvLayout() && playerStyle == com.mochyy.mochymusic.constants.PlayerStyle.SONORA
     var query by remember { mutableStateOf("") }
 
     SubSettingsScaffold(
@@ -96,8 +118,7 @@ fun NowPlayingSettingsScreen(navController: NavController) {
         searchBar = { SubSettingsSearchBar(query = query, onQueryChange = { query = it }) },
     ) {
         if (sonora) SettingsSection(stringResource(R.string.sonora_style_name), sonoraItems().matching(query))
-        SettingsSection(stringResource(R.string.settings_on_the_player), (playerItems() + if (playerStyle.flagshipFamily) displayItems(sonora) else emptyList()).matching(query))
-        SettingsSection(stringResource(R.string.settings_section_lyrics), lyricsItems(sonora).matching(query))
+        SettingsSection(stringResource(R.string.settings_on_the_player), (playerItems(navController) + if (playerStyle.flagshipFamily) displayItems(sonora) else emptyList()).matching(query))
         SettingsSection(stringResource(R.string.settings_section_videos), videoItems().matching(query))
         SettingsSection(stringResource(R.string.settings_section_canvas), canvasItems(navController).matching(query))
         SettingsSection(stringResource(R.string.settings_related), relatedItems(navController, sonora, playerStyle.flagshipFamily).matching(query))
@@ -106,15 +127,18 @@ fun NowPlayingSettingsScreen(navController: NavController) {
 }
 
 @Composable
-private fun playerItems(): List<SettingsItem> {
-    val (detailStyle, setDetailStyle) = rememberEnumPreference(PlaylistStyleKey, PlaylistStyle.CLASSIC)
+private fun playerItems(navController: NavController): List<SettingsItem> {
+    val (detailStyle) = rememberEnumPreference(PlaylistStyleKey, PlaylistStyle.CLASSIC)
     return listOf(
-        switchItem(
+        linkItem(
             key = "Sonora full screen detail artwork",
             title = stringResource(R.string.sonora_detail_art),
-            icon = painterResource(R.drawable.graphic_eq),
-            checked = detailStyle == PlaylistStyle.FLOW,
-            onCheckedChange = { setDetailStyle(if (it) PlaylistStyle.FLOW else PlaylistStyle.CLASSIC) },
+            value = stringResource(detailStyle.labelRes),
+            icon = painterResource(R.drawable.palette),
+            onClick = {
+                SettingsHighlight.pending = "Playlist styles"
+                navController.navigate("customisation_settings")
+            },
         ),
         sonoraToggle(com.mochyy.mochymusic.constants.KeepScreenOn, false, R.string.keep_screen_on_when_player_is_expanded, "SonoraKeepScreenOn"),
     )
@@ -214,6 +238,7 @@ private fun lyricsItems(sonora: Boolean): List<SettingsItem> {
     )
     val (highBloom, onHighBloomChange) = rememberPreference(LyricsHighBloomKey, defaultValue = true)
     val (softLight, onSoftLightChange) = rememberPreference(LyricsSoftLightKey, defaultValue = true)
+    val (elementBlur) = rememberPreference(com.mochyy.mochymusic.constants.ElementBlurKey, true)
     val (lyricsStyle) = rememberEnumPreference(LyricsMotionStyleKey, defaultValue = LyricsMotionStyle.MOTION)
     val (floatingLyrics, onFloatingLyricsChange) = rememberFloatingLyricsSwitch()
     val (notificationLyrics, onNotificationLyricsChange) = rememberPreference(NotificationLyricsKey, defaultValue = false)
@@ -248,6 +273,7 @@ private fun lyricsItems(sonora: Boolean): List<SettingsItem> {
             icon = painterResource(R.drawable.lyrics),
             checked = blurInactive,
             onCheckedChange = changeBlurInactive,
+            visible = elementBlur,
         ),
         // only the shaded lyric styles have a bloom to make softer
         switchItem(
@@ -256,7 +282,7 @@ private fun lyricsItems(sonora: Boolean): List<SettingsItem> {
             icon = painterResource(R.drawable.sparks),
             checked = highBloom,
             onCheckedChange = onHighBloomChange,
-            visible = lyricsStyle.shaded || (sonoraLyrics && motion && com.mochyy.mochymusic.ui.utils.AppMotion.enabled),
+            visible = if (sonoraLyrics) motion && com.mochyy.mochymusic.ui.utils.AppMotion.enabled else lyricsStyle.shaded,
         ),
         // the blend needs android 10, older phones never see it
         switchItem(
@@ -332,6 +358,7 @@ private fun videoItems(): List<SettingsItem> {
             icon = painterResource(R.drawable.lyrics),
             checked = lyricsSync,
             onCheckedChange = onLyricsSyncChange,
+            visible = playVideoBackground,
             subOptionOf = playVideoBackground,
         ),
         videoQualityItem(),
@@ -412,6 +439,7 @@ private fun canvasItems(navController: NavController): List<SettingsItem> {
             icon = painterResource(R.drawable.wifi_proxy),
             checked = canvasWifiOnly,
             onCheckedChange = onCanvasWifiOnlyChange,
+            visible = canvasEnabled,
             subOptionOf = canvasEnabled,
         ),
         switchItem(
@@ -420,6 +448,7 @@ private fun canvasItems(navController: NavController): List<SettingsItem> {
             icon = rememberVectorPainter(Icons.Rounded.HighQuality),
             checked = canvasBest,
             onCheckedChange = onCanvasBestChange,
+            visible = canvasEnabled,
             subOptionOf = canvasEnabled,
         ),
         switchItem(
@@ -432,6 +461,7 @@ private fun canvasItems(navController: NavController): List<SettingsItem> {
                 // off frees the space at once instead of leaving the old covers behind
                 if (!on) scope.launch { forgetKeptCanvases(context) }
             },
+            visible = canvasEnabled,
             subOptionOf = canvasEnabled,
         ),
     )
@@ -447,6 +477,18 @@ private fun relatedItems(navController: NavController, sonora: Boolean, hasDispl
     val (lyrics) = rememberPreference(com.mochyy.mochymusic.constants.SonoraLyricsKey, true)
     val (motion) = rememberPreference(com.mochyy.mochymusic.constants.SonoraMotionKey, true)
     return listOfNotNull(
+        linkItem(
+            key = "Player styles",
+            title = stringResource(R.string.customise_player_styles),
+            icon = painterResource(R.drawable.palette),
+            onClick = { openCustomise("Player styles") },
+        ),
+        linkItem(
+            key = "Lyrics",
+            title = stringResource(R.string.settings_section_lyrics),
+            icon = painterResource(R.drawable.lyrics),
+            onClick = { navController.navigate(LyricsSettingsRoute) },
+        ),
         if (sonora && lyrics && motion && com.mochyy.mochymusic.ui.utils.AppMotion.enabled) null else linkItem(
             key = "Lyrics animation style",
             title = stringResource(R.string.appearance_lyrics_animation),
@@ -480,9 +522,18 @@ private fun sonoraToggle(
     return switchItem(
         key = searchKey,
         title = stringResource(label),
-        icon = painterResource(R.drawable.graphic_eq),
+        icon = painterResource(when (preference) {
+            com.mochyy.mochymusic.constants.SonoraTogetherKey -> R.drawable.integration
+            com.mochyy.mochymusic.constants.SonoraDeviceKey -> R.drawable.cast_connected
+            com.mochyy.mochymusic.constants.SonoraMotionKey, SonoraRemainingKey -> R.drawable.speed
+            com.mochyy.mochymusic.constants.SonoraLyricsKey,
+            com.mochyy.mochymusic.constants.SonoraPreviewKey -> R.drawable.lyrics
+            com.mochyy.mochymusic.constants.SonoraVolumeKey -> R.drawable.graphic_eq
+            else -> R.drawable.tune
+        }),
         checked = checked,
         onCheckedChange = change,
+        visible = parent != false,
         subOptionOf = parent,
     )
 }
@@ -500,22 +551,86 @@ private fun sonoraItems(): List<SettingsItem> {
             isSubOption = true,
             descriptionText = stringResource(theme.title),
             searchText = themeTitle + " " + SonoraTheme.entries.map { stringResource(it.title) }.joinToString(" "),
-            icon = painterResource(R.drawable.graphic_eq),
+            icon = painterResource(R.drawable.palette),
             iconShape = CircleShape,
             onClick = { sheet.showSonoraThemeSheet(theme, selectTheme) },
         ),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraFullBleedKey, false, R.string.sonora_fullbleed, "SonoraFullBleedKey"),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraPortraitKey, false, R.string.sonora_portrait, "SonoraPortraitKey", parent = fullWidth),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraOriginKey, true, R.string.sonora_origin, "SonoraOriginKey"),
-        sonoraToggle(com.mochyy.mochymusic.constants.SonoraPreviewKey, true, R.string.sonora_preview, "SonoraPreviewKey"),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraTogetherKey, true, R.string.sonora_together, "SonoraTogether"),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraVolumeKey, true, R.string.sonora_volume, "SonoraVolumeKey"),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraHandleKey, true, R.string.sonora_handle, "SonoraHandleKey"),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraDeviceKey, true, R.string.sonora_device, "SonoraDeviceKey"),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraDisableBlendKey, false, R.string.sonora_disable_blend_effects, "Disable blend effects"),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraReduceBlurKey, false, R.string.sonora_reduceblur, "SonoraReduceBlurKey"),
-        sonoraToggle(com.mochyy.mochymusic.constants.SonoraHistoryKey, false, R.string.sonora_history, "SonoraQueueHistory"),
-        sonoraToggle(com.mochyy.mochymusic.constants.SonoraLyricsKey, true, R.string.sonora_lyrics, "SonoraLyrics"),
         sonoraToggle(com.mochyy.mochymusic.constants.SonoraMotionKey, true, R.string.sonora_motion, "SonoraMotion"),
+        sonoraToggle(com.mochyy.mochymusic.constants.SonoraHistoryKey, false, R.string.sonora_history, "SonoraQueueHistory"),
     )
+}
+
+
+// Snapshot the same dependencies as the rows before filtering the cached index off the UI thread.
+private val sonoraOnlyRows = setOf(
+    "SonoraPlayerTheme",
+    "SonoraFullBleedKey",
+    "SonoraPortraitKey",
+    "SonoraOriginKey",
+    "SonoraTogether",
+    "SonoraVolumeKey",
+    "SonoraHandleKey",
+    "SonoraDeviceKey",
+    "Disable blend effects",
+    "SonoraReduceBlurKey",
+    "SonoraQueueHistory",
+    "SonoraStatusKey",
+    "SonoraRemainingKey",
+    "SonoraPreviewKey",
+    "SonoraLyrics",
+    "SonoraMotion",
+)
+
+@Composable
+internal fun hiddenSettings(): Set<String> {
+    val (style) = rememberEnumPreference(com.mochyy.mochymusic.constants.PlayerStyleKey, com.mochyy.mochymusic.constants.PlayerStyle.FLAGSHIP)
+    val sonora = !com.mochyy.mochymusic.ui.utils.isTvLayout() && style == com.mochyy.mochymusic.constants.PlayerStyle.SONORA
+    val (fullWidth) = rememberPreference(com.mochyy.mochymusic.constants.SonoraFullBleedKey, false)
+    val (lyrics) = rememberPreference(com.mochyy.mochymusic.constants.SonoraLyricsKey, true)
+    val (motion) = rememberPreference(com.mochyy.mochymusic.constants.SonoraMotionKey, true)
+    val (elementBlur) = rememberPreference(com.mochyy.mochymusic.constants.ElementBlurKey, true)
+    val (lyricsStyle) = rememberEnumPreference(LyricsMotionStyleKey, LyricsMotionStyle.MOTION)
+    val (badge) = rememberPreference(ShowFormatBadgeKey, true)
+    val (display) = rememberSonoraAudioDisplay()
+    val (video) = rememberPreference(PlayVideoBackgroundKey, false)
+    val (canvas) = rememberPreference(CanvasThumbnailAnimationKey, true)
+    val (island) = rememberPreference(com.mochyy.mochymusic.constants.IslandLyricsKey, false)
+    val context = LocalContext.current
+    val supportsIsland = remember(context) { islandLyricsSupported(context) }
+    val hyperIsland = remember(context) { hyperIslandProtocol(context) >= 3 }
+    val animated = sonora && lyrics && motion && com.mochyy.mochymusic.ui.utils.AppMotion.enabled
+    return buildSet {
+        if (!sonora) addAll(sonoraOnlyRows)
+        if (!fullWidth) add("SonoraPortraitKey")
+        if (style.flagshipFamily) add(TopBarHighlightKey)
+        if (sonora || !style.flagshipFamily) {
+            add("Remaining time")
+            add("Flagship status")
+        }
+        if (!style.flagshipFamily) add("Audio format badge")
+        if (!style.flagshipFamily || (if (sonora) display != PlayerAudioDisplay.TITLE else !badge)) add("Show sample rate")
+        if (!video) add("Timestamp matching")
+        if (!canvas) {
+            add("Canvas order")
+            add("Canvas on Wi-Fi only")
+            add("Sharpest animated covers")
+            add("Keep animated covers")
+        }
+        if (animated) add("Lyrics animation")
+        if (!elementBlur) add("Blur inactive lyrics")
+        val bloomAvailable = if (sonora && lyrics) animated else lyricsStyle.shaded
+        if (!bloomAvailable) add("High quality bloom")
+        if ((sonora && lyrics) || !SoftLightSupported) add("Tinted lyrics")
+        if (!supportsIsland) add("Lyrics on the island")
+        if (!supportsIsland || !hyperIsland || !island) add("Show island lines early")
+    }
 }

@@ -98,7 +98,6 @@ fun AppBehaviourSettingsScreen(navController: NavController) {
         SettingsSection(stringResource(R.string.settings_section_network), networkItems(navController).matching(query))
         SettingsSection(stringResource(R.string.settings_section_library_privacy), libraryItems().matching(query))
         SettingsSection(stringResource(R.string.settings_section_recommendations), recommendationItems().matching(query))
-        SettingsSection(stringResource(R.string.settings_section_lyrics), lyricsItems(navController).matching(query))
         SettingsSection(stringResource(R.string.settings_section_streaming), streamingShareItems().matching(query))
         SettingsSection(stringResource(R.string.settings_section_logs), logItems().matching(query))
         SettingsSection(stringResource(R.string.settings_related), relatedItems(navController).matching(query))
@@ -155,7 +154,7 @@ private fun generalItems(): List<SettingsItem> {
     return listOf(
         languageItem(),
         switchItem(
-            key = "Preload mochy",
+            key = "Preload animations",
             title = stringResource(R.string.settings_preload_animations),
             description = stringResource(R.string.settings_preload_animations_desc),
             icon = painterResource(R.drawable.speed),
@@ -444,7 +443,7 @@ private fun streamingShareItems(): List<SettingsItem> {
 
 // the lyrics sources are the app graph's lyrics slot: the row opens its sheet, where the order and who wins are set
 @Composable
-private fun lyricsItems(navController: NavController): List<SettingsItem> {
+internal fun lyricsSourceItems(navController: NavController): List<SettingsItem> {
     val appManager: com.mochyy.mochymusic.viewmodels.AppManagerViewModel = androidx.hilt.navigation.compose.hiltViewModel()
     val slots by appManager.slots.collectAsState()
     val overlay = LocalZoomOutOverlayState.current
@@ -454,7 +453,7 @@ private fun lyricsItems(navController: NavController): List<SettingsItem> {
         SettingsItem(
             title = { Text(title) },
             highlightKey = "Override lyrics sorting",
-            searchText = title,
+            searchText = title + " " + stringResource(R.string.last_wave_provider) + " lastwave provider priority",
             descriptionText = lyrics?.rows?.firstOrNull { !it.paused }?.name,
             icon = rememberVectorPainter(Icons.AutoMirrored.Rounded.Sort),
             iconShape = CircleShape,

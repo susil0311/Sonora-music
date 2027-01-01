@@ -21,9 +21,8 @@ internal data class SettingsEntry(
     val keywords: String = "",
     val titleRes: Int? = null,
     val pageRes: Int? = null,
-) {
-    val highlightKey: String get() = title
-}
+    val highlightKey: String = title,
+)
 
 internal data class SettingsCategoryDef(
     val id: String,
@@ -37,6 +36,8 @@ internal val SettingsCategoriesCatalog: List<SettingsCategoryDef> = listOf(
     SettingsCategoryDef("audio_quality", "audio_quality", R.string.aq_page_title, R.drawable.graphic_eq),
     SettingsCategoryDef("playback", PlaybackSettingsRoute, R.string.settings_playback_category, R.drawable.play),
     SettingsCategoryDef("now_playing", NowPlayingSettingsRoute, R.string.settings_now_playing, R.drawable.lyrics),
+    SettingsCategoryDef("lyrics", LyricsSettingsRoute, R.string.settings_section_lyrics, R.drawable.lyrics),
+    SettingsCategoryDef("app_manager", com.mochyy.mochymusic.ui.screens.settings.appmanager.AppManagerRoute, R.string.app_manager, R.drawable.network_node),
     SettingsCategoryDef("behaviour", "general_settings", R.string.settings_app_behaviour, R.drawable.settings),
     SettingsCategoryDef("customisation", "customisation_settings", R.string.settings_customisation_category, R.drawable.palette),
     SettingsCategoryDef("storage", "storage_settings", R.string.storage, R.drawable.storage),
@@ -52,7 +53,9 @@ internal fun findSettingsCategory(raw: String): SettingsCategoryDef? {
         "audio", "audiolab", "audio_lab" -> "audio_lab"
         "audio_quality", "audioquality", "quality" -> "audio_quality"
         "playback", "playback_settings" -> "playback"
-        "now_playing", "nowplaying", "now_playing_settings", "lyrics" -> "now_playing"
+        "now_playing", "nowplaying", "now_playing_settings" -> "now_playing"
+        "lyrics", "lyrics_settings" -> "lyrics"
+        "appmanager" -> "app_manager"
         "behaviour", "behavior", "general", "general_settings", "app_behaviour" -> "behaviour"
         "customisation", "customization", "appearance", "customisation_settings" -> "customisation"
         "storage", "storage_settings" -> "storage"
@@ -75,7 +78,7 @@ internal val LocalizedSettingsTitles = mapOf(
     "Animation" to R.string.appearance_animation,
     "Lyrics animation" to R.string.appearance_lyrics_animation,
     "Larp mode" to R.string.larp_mode,
-    "Preload mochy" to R.string.settings_preload_animations,
+    "Preload animations" to R.string.settings_preload_animations,
     "Haptics" to R.string.settings_haptics,
     "Haptic sensitivity" to R.string.settings_haptics_sensitivity,
     "Disable App Updates notice" to R.string.settings_updates_notice,
@@ -121,6 +124,7 @@ internal val LocalizedSettingsTitles = mapOf(
     "App behaviour" to R.string.settings_app_behaviour,
     "Playback" to R.string.settings_playback_category,
     "Now playing" to R.string.settings_now_playing,
+    "Lyrics" to R.string.settings_section_lyrics,
     "Cover rounding" to R.string.customise_rounding,
     "Playlist styles" to R.string.customise_playlist_styles,
     "Player styles" to R.string.customise_player_styles,
@@ -175,6 +179,7 @@ internal val LocalizedSettingsPages = mapOf(
     "App behaviour" to R.string.settings_app_behaviour,
     "Playback" to R.string.settings_playback_category,
     "Now playing" to R.string.settings_now_playing,
+    "Lyrics" to R.string.settings_section_lyrics,
     "Customisation" to R.string.settings_customisation_category,
     "Storage" to R.string.storage,
     "Security & privacy" to R.string.security_settings,
@@ -193,8 +198,8 @@ internal val SettingsIndex = listOf(
     SettingsEntry("Customisation", "Customisation", "customisation_settings", "customize cover rounding playlist player home styles gesture swipe blur animation lyrics"),
     SettingsEntry("Cover rounding", "Customisation", "customisation_settings", "square rounded corners radius px thumbnail art bottom bar search field sheets cards"),
     SettingsEntry("Playlist styles", "Customisation", "customisation_settings", "flow classic minimal header layout"),
-    SettingsEntry("Player styles", "Customisation", "customisation_settings", "flagship turntable ipod poster timeline lyrics studio customize player cover"),
-    SettingsEntry("Home styles", "Customisation", "customisation_settings", "mochyy listen now hop in hero layout grid"),
+    SettingsEntry("Player styles", "Customisation", "customisation_settings", "sonora flagship turntable ipod poster timeline lyrics studio customize player cover"),
+    SettingsEntry("Home styles", "Customisation", "customisation_settings", "sonora listen now hop in hero layout grid"),
     SettingsEntry("Blur", "Customisation", "customisation_settings", "blur glass frosted performance lag"),
     SettingsEntry("Progressive blur", "Customisation", "customisation_settings", "gradient fade top bar hairline flat"),
     SettingsEntry("Blur quality", "Customisation", "customisation_settings", "low high glass performance"),
@@ -206,7 +211,8 @@ internal val SettingsIndex = listOf(
     SettingsEntry("Swipe a page to close", "Customisation", "customisation_settings", "swipe page close back follow finger cover playlist album shrink minimize gesture predictive"),
     SettingsEntry("Edge bounce", "Customisation", "customisation_settings", "edge bounce rubber band overscroll stretch top bottom cover zoom hero scroll spring"),
     SettingsEntry("Lyrics animation", "Customisation", "customisation_settings", "lyrics style 1 2 boring plain shader glow wave agsl letters"),
-    SettingsEntry("Top Bar on player", "Customisation", "customisation_settings", "status bar hide clock battery player top"),
+    SettingsEntry(TopBarHighlightKey, "Customisation", "customisation_settings", "status bar hide clock battery player top"),
+    SettingsEntry(BottomBarHighlightKey, "Customisation", "customisation_settings", "navigation bar bottom hide", R.string.settings_hide_bottom_bar),
     SettingsEntry("Gesture", "Customisation", "customisation_settings", "swipe slide song list left right queue library download play next playlist details"),
     SettingsEntry("Swipe right", "Customisation", "customisation_settings", "slide song list queue library download play next playlist details action"),
     SettingsEntry("Swipe left", "Customisation", "customisation_settings", "slide song list queue library download play next playlist details action"),
@@ -216,7 +222,7 @@ internal val SettingsIndex = listOf(
     // App behaviour
     SettingsEntry("App behaviour", "App behaviour", "general_settings", "general app language updates network data library privacy"),
     SettingsEntry("Larp mode", "App behaviour", "general_settings", "larp 67 flac 768 khz wadax atlantis dac hi-res lossless bit-perfect flex"),
-    SettingsEntry("Preload mochy", "App behaviour", "general_settings", "preload motion startup loading smooth transitions blur performance", R.string.settings_preload_animations),
+    SettingsEntry("Preload animations", "App behaviour", "general_settings", "preload motion startup loading smooth transitions blur performance", R.string.settings_preload_animations),
     SettingsEntry("App language", "App behaviour", "general_settings", "language bahasa locale device system indonesia english translate", R.string.app_language),
     SettingsEntry("Haptics", "App behaviour", "general_settings", "haptics vibration tactile feedback touch buzz click feel disable off", R.string.settings_haptics),
     SettingsEntry("Haptic sensitivity", "App behaviour", "general_settings", "haptic sensitivity strength gentle strong vibration tactile intensity", R.string.settings_haptics_sensitivity),
@@ -228,7 +234,7 @@ internal val SettingsIndex = listOf(
     SettingsEntry("Local song auto metadata", "App behaviour", "general_settings", "match tags id3 covers lyrics"),
     SettingsEntry("Pause search history", "App behaviour", "general_settings", "search history pause private incognito privacy", R.string.pause_search_history),
     SettingsEntry("Count plays on YouTube views", "App behaviour", "general_settings", "youtube history plays views report count privacy", R.string.settings_youtube_plays),
-    SettingsEntry("Override lyrics sorting", "App behaviour", "general_settings", "lyrics sources provider order sort priority duet word sync apple music", R.string.settings_lyrics_sources),
+    SettingsEntry("Override lyrics sorting", "Lyrics", LyricsSettingsRoute, "lastwave last wave lyrics sources provider order sort priority duet word sync apple music", R.string.settings_lyrics_sources),
     SettingsEntry("Hide AI music", "App behaviour", "general_settings", "ai artificial intelligence generated cover suno udio slop filter recommendations radio autoplay home", R.string.settings_hide_ai_music),
     SettingsEntry("Artists you marked as AI", "App behaviour", "general_settings", "ai artists hidden blocked marked show again unblock recommendations", R.string.settings_ai_artists),
     SettingsEntry("Blocked artists", "App behaviour", "general_settings", "block blocked artists hide unblock recommendations dont recommend", R.string.blocked_artists_title),
@@ -254,18 +260,44 @@ internal val SettingsIndex = listOf(
     SettingsEntry("Don't skip on failure", "Playback", PlaybackSettingsRoute, "fail stream error stay skip"),
     SettingsEntry("Skip timeout failure", "Playback", PlaybackSettingsRoute, "skip timeout seconds failed stream"),
 
+    SettingsEntry("ArtistSignatures", "App behaviour", "general_settings", "artist signature server proxy", R.string.signature_title),
+    SettingsEntry("Lyrics", "Lyrics", LyricsSettingsRoute, "words provider sync", R.string.settings_section_lyrics),
+    SettingsEntry("Blur inactive lyrics", "Lyrics", LyricsSettingsRoute, "inactive lines blur", R.string.lyrics_blur_inactive_lines),
+    SettingsEntry("Show island lines early", "Lyrics", LyricsSettingsRoute, "island timing delay", R.string.settings_island_lyrics_lead),
+    SettingsEntry("Timestamp matching", "Now playing", NowPlayingSettingsRoute, "video lyrics sync timestamp", R.string.appearance_timestamp_matching),
+    SettingsEntry("Sonora full screen detail artwork", "Now playing", NowPlayingSettingsRoute, "playlist album cover artwork flow", R.string.sonora_detail_art),
+    SettingsEntry("SonoraKeepScreenOn", "Now playing", NowPlayingSettingsRoute, "keep screen on expanded", R.string.keep_screen_on_when_player_is_expanded),
+    SettingsEntry("Remaining time", "Now playing", NowPlayingSettingsRoute, "remaining time left", R.string.sonora_remaining),
+    SettingsEntry("Flagship status", "Now playing", NowPlayingSettingsRoute, "status bar hide clock", R.string.sonora_status, highlightKey = TopBarHighlightKey),
+    SettingsEntry("SonoraPlayerTheme", "Now playing", NowPlayingSettingsRoute, "sonora theme default legacy simple", R.string.sonora_theme),
+    SettingsEntry("SonoraFullBleedKey", "Now playing", NowPlayingSettingsRoute, "sonora full width artwork square cover", R.string.sonora_fullbleed),
+    SettingsEntry("SonoraPortraitKey", "Now playing", NowPlayingSettingsRoute, "sonora portrait artwork layout", R.string.sonora_portrait),
+    SettingsEntry("SonoraOriginKey", "Now playing", NowPlayingSettingsRoute, "sonora playing from origin source", R.string.sonora_origin),
+    SettingsEntry("SonoraTogether", "Now playing", NowPlayingSettingsRoute, "sonora listen together room button", R.string.sonora_together),
+    SettingsEntry("SonoraVolumeKey", "Now playing", NowPlayingSettingsRoute, "sonora volume slider", R.string.sonora_volume),
+    SettingsEntry("SonoraHandleKey", "Now playing", NowPlayingSettingsRoute, "sonora drag handle", R.string.sonora_handle),
+    SettingsEntry("SonoraDeviceKey", "Now playing", NowPlayingSettingsRoute, "sonora audio output device speaker", R.string.sonora_device),
+    SettingsEntry("Disable blend effects", "Now playing", NowPlayingSettingsRoute, "sonora blend effects background", R.string.sonora_disable_blend_effects),
+    SettingsEntry("SonoraReduceBlurKey", "Now playing", NowPlayingSettingsRoute, "sonora reduce dynamic blur", R.string.sonora_reduceblur),
+    SettingsEntry("SonoraQueueHistory", "Now playing", NowPlayingSettingsRoute, "sonora queue history previous songs", R.string.sonora_history),
+    SettingsEntry("SonoraStatusKey", "Now playing", NowPlayingSettingsRoute, "sonora hide status bar clock", R.string.sonora_status),
+    SettingsEntry("SonoraRemainingKey", "Now playing", NowPlayingSettingsRoute, "sonora remaining time left", R.string.sonora_remaining),
+    SettingsEntry("SonoraPreviewKey", "Lyrics", LyricsSettingsRoute, "sonora lyrics preview", R.string.sonora_preview),
+    SettingsEntry("SonoraLyrics", "Lyrics", LyricsSettingsRoute, "sonora lyrics presentation", R.string.sonora_lyrics),
+    SettingsEntry("SonoraMotion", "Now playing", NowPlayingSettingsRoute, "sonora player queue lyrics motion animations", R.string.sonora_motion),
+
     // Now playing
     SettingsEntry("Now playing", "Now playing", NowPlayingSettingsRoute, "player lyrics video canvas badge format"),
-    SettingsEntry("Audio format badge", "Now playing", NowPlayingSettingsRoute, "format codec opus aac flac badge title quality"),
+    SettingsEntry("Audio format badge", "Now playing", NowPlayingSettingsRoute, "format codec opus aac flac badge title quality position header timeline sample rate"),
     SettingsEntry("Show sample rate", "Now playing", NowPlayingSettingsRoute, "sample rate khz hz format badge quality"),
-    SettingsEntry("Translations from YouTube", "Now playing", NowPlayingSettingsRoute, "captions translate lyrics language"),
-    SettingsEntry("Sync lyrics to music videos", "Now playing", NowPlayingSettingsRoute, "lyrics video timing intro skit"),
-    SettingsEntry("Romanisation as the main line", "Now playing", NowPlayingSettingsRoute, "romaji romanization pinyin latin lyrics japanese korean chinese", R.string.settings_romanize_as_main),
-    SettingsEntry("High quality bloom", "Now playing", NowPlayingSettingsRoute, "lyrics bloom quality extra soft pass glow"),
-    SettingsEntry("Tinted lyrics", "Now playing", NowPlayingSettingsRoute, "lyrics soft light blend tint colour color cover inactive grey gray lines"),
-    SettingsEntry("Floating lyrics overlay bubble", "Now playing", NowPlayingSettingsRoute, "floating lyrics overlay bubble pill other apps draw over", R.string.settings_floating_lyrics),
-    SettingsEntry("Lyrics in the notification", "Now playing", NowPlayingSettingsRoute, "lyrics notification lock screen title status bar media line sung", R.string.settings_notification_lyrics),
-    SettingsEntry("Lyrics on the island", "Now playing", NowPlayingSettingsRoute, "lyrics island hyperos xiaomi hyper super island live update status bar chip line sung vivo iqoo originos origin atomic", R.string.settings_island_lyrics),
+    SettingsEntry("Translations from YouTube", "Lyrics", LyricsSettingsRoute, "captions translate lyrics language"),
+    SettingsEntry("Sync lyrics to music videos", "Lyrics", LyricsSettingsRoute, "lyrics video timing intro skit"),
+    SettingsEntry("Romanisation as the main line", "Lyrics", LyricsSettingsRoute, "romaji romanization pinyin latin lyrics japanese korean chinese", R.string.settings_romanize_as_main),
+    SettingsEntry("High quality bloom", "Lyrics", LyricsSettingsRoute, "lyrics bloom quality extra soft pass glow"),
+    SettingsEntry("Tinted lyrics", "Lyrics", LyricsSettingsRoute, "lyrics soft light blend tint colour color cover inactive grey gray lines"),
+    SettingsEntry("Floating lyrics overlay bubble", "Lyrics", LyricsSettingsRoute, "floating lyrics overlay bubble pill other apps draw over", R.string.settings_floating_lyrics),
+    SettingsEntry("Lyrics in the notification", "Lyrics", LyricsSettingsRoute, "lyrics notification lock screen title status bar media line sung", R.string.settings_notification_lyrics),
+    SettingsEntry("Lyrics on the island", "Lyrics", LyricsSettingsRoute, "lyrics island hyperos xiaomi hyper super island live update status bar chip line sung vivo iqoo originos origin atomic", R.string.settings_island_lyrics),
     SettingsEntry("Always enable Youtube background", "Now playing", NowPlayingSettingsRoute, "youtube video background canvas"),
     SettingsEntry("Video quality", "Now playing", NowPlayingSettingsRoute, "video quality resolution 4k 2160p 1440p 1080p 720p 480p sharp", R.string.video_quality),
     SettingsEntry("Disable auto-playing YouTube video", "Now playing", NowPlayingSettingsRoute, "music video live autoplay cover"),
@@ -304,7 +336,7 @@ internal val SettingsIndex = listOf(
     SettingsEntry("Playback speed", "Audio Lab", "audio_fx", "tempo pitch slowed nightcore preserve pitch"),
     SettingsEntry("Exponential volume", "Audio Lab", "audio_fx", "volume curve logarithmic limit"),
     SettingsEntry("Modules", "Module Manager", "modules", "module manager modules looks sources packs integrations audio fx minigames plugin extension", R.string.module_manager_title),
-    SettingsEntry("App Manager", "Module Manager", com.mochyy.mochymusic.ui.screens.settings.appmanager.AppManagerRoute, "app manager nodes graph slots search home up next stream download lyrics song info covers canvas sync import share looks template", R.string.app_manager),
+    SettingsEntry("App Manager", "App Manager", com.mochyy.mochymusic.ui.screens.settings.appmanager.AppManagerRoute, "app manager nodes graph slots search home up next stream download lyrics song info covers canvas sync import share looks template", R.string.app_manager, R.string.app_manager),
     SettingsEntry("Apple Music", "Module Manager", "module/applemusic", "apple music itunes subscription stream aac playlists albums history"),
     SettingsEntry("Spotify", "Module Manager", "module/spotify", "spotify module import playlists albums canvas links"),
     SettingsEntry("Monochrome", "Module Manager", "module/monochrome", "monochrome lossless flac hi-res tidal"),
@@ -312,6 +344,7 @@ internal val SettingsIndex = listOf(
     SettingsEntry("YouTube Music", "Audio Quality", "audio_quality", "youtube turn off disable provider only monochrome apple music"),
 
     // Integrations
+    SettingsEntry("Backup & restore", "Integrations", com.mochyy.mochymusic.ui.screens.settings.integrations.backup.BackupRoute, "backup restore database", R.string.integration_backup_name),
     SettingsEntry("YouTube Music", "Integrations", YouTubeSyncRoute, "youtube ytm sync account sign in likes library playlists history"),
     SettingsEntry("Apple Music", "Module Manager", "integration/applemusic", "apple music integration playlists albums library history sync stations link copy import"),
     SettingsEntry("Navidrome", "Module Manager", "integration/navidrome", "navidrome subsonic opensubsonic self hosted flac lossless server playlists albums genres sync"),
@@ -339,8 +372,8 @@ internal val SettingsIndex = listOf(
     SettingsEntry("Local network & Tailscale", "Security & privacy", SecuritySettingsRoute, "local network lan tailscale nas home server navidrome self hosted module", R.string.module_local_network),
 
     // Experimental & devices
-    SettingsEntry("Device integration", "Import & sync", DeviceIntegrationRoute, "tv television android tv google tv phone tablet car head unit pair link sync stream downloads big screen remote control devices"),
-    SettingsEntry("Import & sync", "Experimental", "experimental_settings", "import spotify apple music deezer tidal tunemymusic csv youtube sync export backup transfer"),
+    SettingsEntry("Device integration", "Devices", DeviceIntegrationRoute, "tv television android tv google tv phone tablet car head unit pair link sync stream downloads big screen remote control devices", pageRes = R.string.devices_title),
+    SettingsEntry("Import & sync", "Integrations", com.mochyy.mochymusic.ui.screens.settings.importsync.ImportSyncRoute, "import spotify apple music deezer tidal tunemymusic csv youtube sync export transfer"),
     SettingsEntry("Big disc cover styles", "Experimental", "experimental_settings", "disc vinyl cover"),
     SettingsEntry("Music haptics", "Experimental", "experimental_settings", "vibration haptic"),
     SettingsEntry("Cipher", "Experimental", "experimental_settings", "player script signature refresh"),
@@ -376,11 +409,18 @@ private fun indexedSettings(context: Context): List<IndexedSetting> {
     return built
 }
 
-internal fun searchSettings(context: Context, query: String): List<SettingsEntry> {
+private val lastFmSettingsRoute = scrobbleServiceRoute(ScrobbleSite.LASTFM)
+
+internal fun searchSettings(context: Context, query: String, hidden: Set<String> = emptySet()): List<SettingsEntry> {
     val q = query.trim()
     if (q.isBlank()) return emptyList()
     return indexedSettings(context).mapNotNull { item ->
         val entry = item.entry
+        if (entry.title in hidden) return@mapNotNull null
+        if (entry.route == DiscordRoute && com.mochyy.mochymusic.BuildConfig.DISCORD_CLIENT_ID.isBlank()) return@mapNotNull null
+        if (entry.route == lastFmSettingsRoute &&
+            (com.mochyy.mochymusic.BuildConfig.LASTFM_API_KEY.isBlank() ||
+                com.mochyy.mochymusic.BuildConfig.LASTFM_SECRET.isBlank())) return@mapNotNull null
         val match = entry.title.contains(q, ignoreCase = true) ||
             item.localizedTitle.contains(q, ignoreCase = true) ||
             item.localizedPage.contains(q, ignoreCase = true) ||

@@ -114,12 +114,12 @@ fun GestureScreen(navController: NavController) = CustomisationScreen(navControl
 
 // the customize page's parts in order, with what a search or a settings result can find each one by
 private enum class CustomiseSection(@StringRes val titleRes: Int, val keys: List<String>, val words: String) {
-    ICONS(R.string.customise_icons, listOf("Icons", "App icon"), "icon icons app launcher home screen mochy outline anime material you white black dark transparent"),
+    ICONS(R.string.customise_icons, listOf("Icons", "App icon"), "icon icons app launcher home screen sonora outline anime material you white black dark transparent"),
     FONT(R.string.customise_font, listOf(FontHighlightKey), "font typeface ttf otf import system heading subheading global bold italic light customizer 폰트 글꼴"),
     ROUNDING(R.string.customise_rounding, listOf("Cover rounding"), "cover rounding corner radius square rounded art corners bottom bar search sheets cards buttons"),
     PLAYLIST(R.string.customise_playlist_styles, listOf("Playlist styles"), "playlist styles flow classic minimal header"),
-    PLAYER(R.string.customise_player_styles, listOf("Player styles"), "player styles flagship turntable ipod poster timeline lyrics editor customize"),
-    HOME(R.string.customise_home_styles, listOf("Home styles"), "home styles mochyy listen now hop in hero"),
+    PLAYER(R.string.customise_player_styles, listOf("Player styles"), "player styles sonora flagship turntable ipod poster timeline lyrics editor customize"),
+    HOME(R.string.customise_home_styles, listOf("Home styles"), "home styles sonora listen now hop in hero"),
     BLUR(R.string.appearance_blur, listOf("Blur", "Progressive blur", "Blur quality", "Blur strength"), "blur glass frosted progressive flat quality low high strength px"),
     ELEMENT_BLUR(R.string.customise_element_blur, listOf("Element blur"), "element blur lyrics lines cover zoom titles menus page swipes"),
     ANIMATION(R.string.appearance_animation, listOf("Animation", "Animation speed"), "animation speed motion transitions off faster slower curves spring bounce easing smooth"),
@@ -155,8 +155,16 @@ fun CustomisationScreen(navController: NavController) {
     val startInset = sideInsets.calculateStartPadding(direction)
     val endInset = sideInsets.calculateEndPadding(direction)
     val titles = CustomiseSection.entries.associateWith { stringResource(it.titleRes) }
-    val shown = remember(query, titles) {
-        CustomiseSection.entries.filter { it.available && it.matches(query, titles.getValue(it)) }
+    val (style) = rememberEnumPreference(PlayerStyleKey, defaultValue = PlayerStyle.FLAGSHIP)
+    val (lyrics) = rememberPreference(com.mochyy.mochymusic.constants.SonoraLyricsKey, true)
+    val (motion) = rememberPreference(com.mochyy.mochymusic.constants.SonoraMotionKey, true)
+    val tv = com.mochyy.mochymusic.ui.utils.isTvLayout()
+    val fixedMotion = !tv && style == PlayerStyle.SONORA && lyrics && motion && com.mochyy.mochymusic.ui.utils.AppMotion.enabled
+    val shown = remember(query, titles, style, fixedMotion) {
+        CustomiseSection.entries.filter {
+            it.available && !(it == CustomiseSection.TOP_BAR && style.flagshipFamily) &&
+                !(it == CustomiseSection.LYRICS && fixedMotion) && it.matches(query, titles.getValue(it))
+        }
     }
     val density = LocalDensity.current
     val containerSize = LocalWindowInfo.current.containerSize

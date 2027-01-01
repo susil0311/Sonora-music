@@ -1,5 +1,7 @@
 package com.mochyy.mochymusic.ui.screens.settings
 
+import androidx.compose.material3.MaterialTheme
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,6 +51,8 @@ val SettingsPaneRoutes = setOf(
     "general_settings",
     PlaybackSettingsRoute,
     NowPlayingSettingsRoute,
+    LyricsSettingsRoute,
+    com.mochyy.mochymusic.ui.screens.settings.appmanager.AppManagerRoutePattern,
     "customisation_settings",
     "gesture_settings",
     com.mochyy.mochymusic.ui.screens.gesture.MotionCurvesRoute,
@@ -92,6 +96,9 @@ fun settingsPaneSelection(backStack: List<NavBackStackEntry>): String? {
     if (listAt < 0) return null
     val entry = backStack.getOrNull(listAt + 1) ?: return null
     val route = entry.destination.route
+    if (route == com.mochyy.mochymusic.ui.screens.settings.appmanager.AppManagerRoutePattern) {
+        return com.mochyy.mochymusic.ui.screens.settings.appmanager.AppManagerRoute
+    }
     if (route == com.mochyy.mochymusic.ui.screens.devices.SteeredSettingsRoute) {
         val section = entry.arguments?.getString("section")
         if (!section.isNullOrBlank()) return com.mochyy.mochymusic.ui.screens.devices.steeredSettingsRoute(section)
@@ -118,7 +125,7 @@ fun SettingsListPane(navController: NavController, selectedRoute: String?, modif
                 .align(Alignment.CenterEnd)
                 .width(0.8.dp)
                 .fillMaxHeight()
-                .background(Color.White.copy(alpha = 0.1f)),
+                .background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.1f)),
         )
     }
 }
@@ -129,7 +136,7 @@ fun SettingsPanePlaceholder() {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black),
+            .background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.Center,
     ) {
         Column(
@@ -140,7 +147,7 @@ fun SettingsPanePlaceholder() {
             Icon(
                 painter = painterResource(R.drawable.ic_mochy_mark),
                 contentDescription = null,
-                tint = Color.White.copy(alpha = 0.35f),
+                tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.35f),
                 modifier = Modifier.size(40.dp),
             )
             Text(
@@ -148,7 +155,7 @@ fun SettingsPanePlaceholder() {
                 fontFamily = InterFontFamily,
                 fontWeight = FontWeight.Medium,
                 fontSize = 15.sp,
-                color = Color.White.copy(alpha = 0.5f),
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.5f),
                 textAlign = TextAlign.Center,
             )
         }

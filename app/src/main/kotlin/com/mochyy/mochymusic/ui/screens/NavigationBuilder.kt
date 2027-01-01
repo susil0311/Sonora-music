@@ -679,6 +679,9 @@ fun NavGraphBuilder.navigationBuilder(
     settingsGridComposable(com.mochyy.mochymusic.ui.screens.settings.NowPlayingSettingsRoute) {
         com.mochyy.mochymusic.ui.screens.settings.NowPlayingSettingsScreen(navController = navController)
     }
+    settingsGridComposable(com.mochyy.mochymusic.ui.screens.settings.LyricsSettingsRoute) {
+        com.mochyy.mochymusic.ui.screens.settings.LyricsSettingsScreen(navController = navController)
+    }
 
     composable(
         route = com.mochyy.mochymusic.ui.screens.devices.SteeredSettingsRoute,
