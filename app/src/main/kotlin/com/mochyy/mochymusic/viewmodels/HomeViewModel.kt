@@ -73,6 +73,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.Deferred
@@ -110,6 +111,7 @@ class HomeViewModel @Inject constructor(
 ) : ViewModel() {
     private val libraryChanges = com.mochyy.mochymusic.importer.YouTubeSessions.libraryChanges
     private val libraryVersion = libraryChanges.value
+    private val sessions = com.mochyy.mochymusic.importer.YouTubeSessions
     private val homeFeedCache = HomeFeedCache(context)
 
     val isRefreshing = MutableStateFlow(false)
@@ -1524,9 +1526,9 @@ class HomeViewModel @Inject constructor(
             var isFirstCookie = true
             var lastCookie: String? = null
             context.dataStore.data
-                .map { Triple(it[InnerTubeCookieKey], it[PageIdKey], it[AuthUserKey]) }
-                .distinctUntilChanged()
-                .collectLatest { (cookie, _, _) ->
+                .distinctUntilChangedBy { Triple(it[InnerTubeCookieKey], it[PageIdKey], it[AuthUserKey]) }
+                .collectLatest { prefs ->
+                    val cookie = prefs[InnerTubeCookieKey]
                     if (libraryVersion != libraryChanges.value) return@collectLatest
                     val signedInLater = !isFirstCookie
                     // the same login moved onto another channel, whose home and playlists are its own
@@ -1535,15 +1537,21 @@ class HomeViewModel @Inject constructor(
                     lastCookie = cookie
 
                     if (!cookie.isNullOrEmpty()) {
+                        val saved = sessions.labels(prefs).firstOrNull { it.active }
+                        if (libraryVersion != libraryChanges.value) return@collectLatest
+                        accountImageUrl.value = saved?.avatar
+                        saved?.name?.takeIf { it.isNotBlank() }?.let { accountName.value = it }
                         CatalogBackend.cookie = cookie
 
                         CatalogBackend.accountInfo().onSuccess { info ->
+                            if (libraryVersion != libraryChanges.value) return@collectLatest
                             accountName.value = info.name
-                            accountImageUrl.value = info.thumbnailUrl
-                            com.mochyy.mochymusic.importer.YouTubeSessions.describe(context, cookie, info)
+                            accountImageUrl.value = info.thumbnailUrl ?: saved?.avatar
+                            if (saved != null) sessions.describe(context, cookie, info, saved.id)
                         }.onFailure {
                             reportException(it)
                         }
+                        if (libraryVersion != libraryChanges.value) return@collectLatest
                         // the first load() fetches these itself, a later sign-in has to do it here
                         if (switchedAccount) refresh() else if (signedInLater) loadAccountPlaylists()
                     } else {

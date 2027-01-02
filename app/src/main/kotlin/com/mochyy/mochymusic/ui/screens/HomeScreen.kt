@@ -765,7 +765,8 @@ fun HomeScreen(
     val localProfileImageUrl = profilePicUri
         .takeIf { it.isNotBlank() }
         ?.let { if (it.contains("://")) it else "file://$it" }
-    val profileImageUrl = localProfileImageUrl ?: accountImageUrl
+    val pendingChannel by com.mochyy.mochymusic.viewmodels.ImportSyncViewModel.pendingChannel.collectAsStateWithLifecycle()
+    val profileImageUrl = localProfileImageUrl ?: if (pendingChannel != null) pendingChannel?.thumbnailUrl else accountImageUrl
     val profileImageRequest = remember(context, profileImageUrl) {
         profileImageUrl?.let { imageUrl ->
             ImageRequest.Builder(context)
@@ -2063,7 +2064,12 @@ fun HomeScreen(
                                     )
                                 }
                             }
-                            if (youtubeSignedIn) {
+                            if (pendingChannel != null) {
+                                androidx.compose.material3.CircularProgressIndicator(
+                                    modifier = Modifier.padding(14.dp).size(20.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                            } else if (youtubeSignedIn) {
                                 val overlay = LocalZoomOutOverlayState.current
                                 val accounts = hiltViewModel<com.mochyy.mochymusic.viewmodels.ImportSyncViewModel>()
                                 Icon(
@@ -2141,9 +2147,7 @@ private fun SonoraPlaylistBanner() {
 private fun Modifier.accountSwipe(): Modifier {
     val overlay = LocalZoomOutOverlayState.current
     val vm: com.mochyy.mochymusic.viewmodels.ImportSyncViewModel = hiltViewModel()
-    val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    val scope = rememberCoroutineScope()
     return pointerInput(vm, overlay) {
         var distance = 0f
         val threshold = 32.dp.toPx()
@@ -2154,16 +2158,11 @@ private fun Modifier.accountSwipe(): Modifier {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     val saved = com.mochyy.mochymusic.importer.YouTubeSessions.labels(com.mochyy.mochymusic.utils.PreferencesCache.snapshot.value)
                     val index = saved.indexOfFirst { it.active }
-                    if (saved.size < 2 || index < 0 || vm.youTubeState.value.running ||
-                        vm.liveSyncState.value.overallStatus is com.mochyy.mochymusic.utils.SyncStatus.Syncing) {
+                    if (saved.size < 2 || index < 0) {
                         overlay.showYouTubeAccountsSheet(vm)
                     } else {
                         val next = (index + (if (distance < 0f) 1 else -1) + saved.size) % saved.size
-                        scope.launch {
-                            runCatching { com.mochyy.mochymusic.importer.YouTubeSessions.select(context, saved[next].id) }.onFailure {
-                                android.widget.Toast.makeText(context, R.string.yt_login_failed, 0).show()
-                            }
-                        }
+                        vm.switchSavedChannel(saved[next])
                     }
                 }
             },

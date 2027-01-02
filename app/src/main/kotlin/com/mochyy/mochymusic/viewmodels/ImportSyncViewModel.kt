@@ -191,7 +191,6 @@ class ImportSyncViewModel @Inject constructor(
     val ytAccounts: StateFlow<List<CatalogAccount>?> = _ytAccounts.asStateFlow()
 
     // the channel being switched to, so its row can spin and the others wait
-    private val _ytSwitchingTo = MutableStateFlow<CatalogAccount?>(null)
     val ytSwitchingTo: StateFlow<CatalogAccount?> = _ytSwitchingTo.asStateFlow()
 
     // the signed-in channel's picture for the page's header
@@ -237,26 +236,37 @@ class ImportSyncViewModel @Inject constructor(
     }
 
     fun switchYouTubeAccount(account: CatalogAccount, onSwitched: () -> Unit) {
-        if (_ytSwitchingTo.value != null) return
-        accountJob?.cancel()
-        _ytSwitchingTo.value = account
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                com.mochyy.mochymusic.importer.YouTubeSessions.channel(context, account)
-                withContext(Dispatchers.Main) {
-                    refreshYouTubeMeta()
-                    loadYouTubeAccounts()
-                    onSwitched()
-                }
-            } catch (e: Exception) {
-                withContext(Dispatchers.Main) {
-                    android.widget.Toast.makeText(context, R.string.yt_login_failed, android.widget.Toast.LENGTH_SHORT).show()
-                }
-            } finally {
-                _ytSwitchingTo.value = null
-            }
-        }
+        requestSwitch(account, null, onSwitched)
     }
+
+    internal fun switchSavedChannel(channel: com.mochyy.mochymusic.importer.SavedChannel, dismiss: () -> Unit = {}) {
+        if (!channel.active) requestSwitch(channel.asAccount(), channel.id, dismiss)
+    }
+
+    private fun requestSwitch(account: CatalogAccount, savedId: String?, dismiss: () -> Unit) {
+        if (!_ytSwitchingTo.compareAndSet(null, account)) return
+        accountJob?.cancel()
+        // The sheet can disappear immediately. Session staging moves library work to IO.
+        viewModelScope.launch {
+            try {
+                if (savedId == null) {
+                    com.mochyy.mochymusic.importer.YouTubeSessions.channel(context, account)
+                } else {
+                    com.mochyy.mochymusic.importer.YouTubeSessions.select(context, savedId)
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                android.widget.Toast.makeText(context, R.string.yt_login_failed, android.widget.Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            _ytAccounts.value = null
+            _ytAvatar.value = account.thumbnailUrl
+            refreshYouTubeMeta()
+        }.invokeOnCompletion { _ytSwitchingTo.value = null }
+        dismiss()
+    }
+
     fun cleanupDuplicatePlaylists() = youTubeSync.cleanupDuplicates()
     fun clearSyncedContent() = youTubeSync.clearSyncedContent()
 
@@ -292,7 +302,10 @@ class ImportSyncViewModel @Inject constructor(
         }
     }.getOrNull()
 
-    private companion object {
-        const val MAX_CSV_BYTES = 40L * 1024 * 1024
+    companion object {
+        // Share one pending selection across sheets and avatar swipes.
+        private val _ytSwitchingTo = MutableStateFlow<CatalogAccount?>(null)
+        internal val pendingChannel = _ytSwitchingTo.asStateFlow()
+        private const val MAX_CSV_BYTES = 40L * 1024 * 1024
     }
 }

@@ -91,10 +91,11 @@ internal object YouTubeSessions {
         }.toList()
     }
 
-    suspend fun describe(context: Context, cookie: String, info: AccountInfo) {
+    suspend fun describe(context: Context, cookie: String, info: AccountInfo, expectedSlot: String = slot) {
         context.dataStore.edit { p ->
-            if (p[InnerTubeCookieKey] != cookie || registry(p).has("pending")) return@edit
             val root = registry(p)
+            // Brand channels share cookies. Verify the request's library inside the edit.
+            if (p[InnerTubeCookieKey] != cookie || root.has("pending") || root.active() != expectedSlot) return@edit
             p[AccountNameKey] = info.name.orEmpty()
             info.email?.takeIf { it.isNotBlank() }?.let { p[AccountEmailKey] = it }
             p[AccountChannelHandleKey] = info.channelHandle.orEmpty()

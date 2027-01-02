@@ -106,8 +106,7 @@ private fun ColumnScope.YouTubeAccountsList(viewModel: ImportSyncViewModel, onSw
         val sync by viewModel.youTubeState.collectAsState()
         val live by viewModel.liveSyncState.collectAsState()
         var removing by remember { mutableStateOf<String?>(null) }
-        var opening by remember { mutableStateOf<String?>(null) }
-        val switchingAccount = switching != null || opening != null
+        val switchingAccount = switching != null
         val syncing = sync.running ||
             live.overallStatus is com.mochyy.mochymusic.utils.SyncStatus.Syncing
         val busy = switchingAccount || syncing
@@ -169,17 +168,7 @@ private fun ColumnScope.YouTubeAccountsList(viewModel: ImportSyncViewModel, onSw
                     Row(
                         Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(18.dp))
                             .background(ProfileRowSurface).clickable(enabled = !switchingAccount && !channel.active) {
-                                opening = channel.id
-                                scope.launch {
-                                    runCatching { YouTubeSessions.select(context, channel.id) }.onSuccess {
-                                        opening = null
-                                        viewModel.refreshYouTubeMeta()
-                                        onSwitched()
-                                    }.onFailure {
-                                        opening = null
-                                        android.widget.Toast.makeText(context, R.string.yt_login_failed, 0).show()
-                                    }
-                                }
+                                viewModel.switchSavedChannel(channel, onSwitched)
                             }.padding(horizontal = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -194,7 +183,7 @@ private fun ColumnScope.YouTubeAccountsList(viewModel: ImportSyncViewModel, onSw
                         }
                         if (channel.active) Icon(painterResource(R.drawable.check),
                             stringResource(R.string.yt_accounts_current_cd), tint = Color.White, modifier = Modifier.size(20.dp))
-                        if (opening == channel.id) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White)
+                        if (switching == channel.asAccount()) CircularProgressIndicator(Modifier.size(20.dp), color = Color.White)
                     }
                 }
                 if (active && requested) {
