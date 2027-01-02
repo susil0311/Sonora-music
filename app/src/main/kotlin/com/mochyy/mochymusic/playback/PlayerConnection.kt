@@ -364,7 +364,11 @@ class PlayerConnection(
             when {
                 live == null -> recorded
                 recorded == null -> live
-                else -> live.copy(codec = live.codec ?: recorded.codec, sampleRate = live.sampleRate ?: recorded.sampleRate)
+                else -> live.copy(
+                    codec = live.codec ?: recorded.codec,
+                    sampleRate = live.sampleRate ?: recorded.sampleRate,
+                    encodedBitrate = live.encodedBitrate ?: recorded.encodedBitrate,
+                )
             }
         }.distinctUntilChanged()
 

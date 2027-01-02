@@ -7,6 +7,13 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.res.painterResource
+import com.mochyy.mochymusic.ui.utils.AppMotion
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
@@ -190,31 +197,70 @@ private fun StripText(line: StripLine, clock: () -> Long, animate: Boolean) {
 }
 
 @Composable
-internal fun SonoraQuality(open: () -> Unit) {
+internal fun SonoraQuality(open: () -> Unit, active: Boolean) {
     val connection = LocalPlayerConnection.current ?: return
     val metadata by connection.mediaMetadata.collectAsState()
     val id = metadata?.id ?: return
     key(id) {
         val facts by remember(connection, id) { connection.streamFacts(id) }.collectAsState(initial = null)
-        val codec = facts?.codec
-        if (codec == "FLAC" || codec == "ALAC") {
-            Row(Modifier.clickable(onClick = open), verticalAlignment = Alignment.CenterVertically) {
-                androidx.compose.foundation.Canvas(Modifier.size(16.dp, 10.dp)) {
-                    val wave = androidx.compose.ui.graphics.Path()
-                    for (i in 0..48) {
-                        val t = i / 48f
-                        val y = size.height * (.5f - .34f * kotlin.math.sin(t * 6f * kotlin.math.PI).toFloat())
-                        if (i == 0) wave.moveTo(0f, y) else wave.lineTo(t * size.width, y)
-                    }
-                    drawPath(wave, Color.White, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
-                }
-                Spacer(Modifier.width(4.dp))
-                Text("Lossless", color = Color.White, fontSize = 12.sp, maxLines = 1)
+        val upgrade by connection.qualityUpgrade.collectAsState()
+        val stream = facts
+        val codec = stream?.codec?.uppercase()
+        val lossless = codec == "FLAC" || codec == "ALAC" || codec == "PCM" || codec == "DSD"
+        val upgrading = !lossless && upgrade?.mediaId == id
+        val atmos = codec == "DOLBY ATMOS" || codec == "AC-4"
+        val label = when {
+            upgrading -> R.string.sonora_quality_upgrading
+            lossless && (stream?.sampleRate ?: 0) > 48_000 -> R.string.sonora_quality_hires
+            lossless -> R.string.sonora_quality_lossless
+            atmos -> R.string.sonora_quality_atmos
+            !codec.isNullOrBlank() && (stream?.encodedBitrate ?: 0) >= 256_000 ->
+                R.string.sonora_quality_high
+            else -> return@key
+        }
+        val (motion) = com.mochyy.mochymusic.utils.rememberPreference(
+            com.mochyy.mochymusic.constants.SonoraMotionKey, defaultValue = true,
+        )
+        val sweep = if (active && motion && AppMotion.enabled && AppMotion.elementBlur &&
+            (upgrading || lossless || atmos)
+        ) {
+            rememberInfiniteTransition(label = "quality").animateFloat(
+                0f, 1f, infiniteRepeatable(tween(3000, easing = LinearEasing)), label = "highlight",
+            )
+        } else null
+        val tint = Color.White.copy(alpha = if (lossless || atmos) .82f else .72f)
+        Row(
+            Modifier.fillMaxWidth(.48f).clickable(onClick = open).graphicsLayer {
+                if (upgrading && sweep != null) alpha = .55f + .9f * kotlin.math.abs(sweep.value - .5f)
+            },
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val icon = when (label) {
+                R.string.sonora_quality_high -> R.drawable.sonora_headphones
+                R.string.sonora_quality_atmos -> R.drawable.ic_dolby_atmos
+                else -> R.drawable.ic_lossless
             }
-        } else if (!codec.isNullOrBlank()) {
-            Text(codec, color = Color.White.copy(alpha = .9f), fontSize = 12.sp,
+            androidx.compose.material3.Icon(painterResource(icon), contentDescription = null, tint = tint)
+            Spacer(Modifier.width(4.dp))
+            val shimmer = if (sweep == null || upgrading) Modifier else Modifier
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    val x = size.width * (1.6f * sweep.value - .3f)
+                    val radius = size.width * .3f
+                    if (radius > 0f) drawRect(
+                        Brush.horizontalGradient(listOf(tint, Color.White, tint), x - radius, x + radius),
+                        blendMode = BlendMode.SrcIn,
+                    )
+                }
+            Text(
+                stringResource(label), modifier = shimmer,
+                style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Medium, fontSize = 11.5.sp,
+                color = if (sweep != null && !upgrading) Color.White else tint,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 88.dp).clickable(onClick = open))
+            )
         }
     }
 }

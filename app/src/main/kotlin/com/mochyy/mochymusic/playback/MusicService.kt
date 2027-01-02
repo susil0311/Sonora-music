@@ -6211,10 +6211,12 @@ class MusicService :
             val merged = if (old?.fromModule == true) {
                 old.copy(codec = old.codec ?: codec, sampleRate = sampleRate ?: old.sampleRate)
             } else StreamFacts(codec = codec, sampleRate = sampleRate)
+            val encoded = format.averageBitrate.takeIf { it > 0 && codec != "PCM" }
             // HE-AAC's container can give its core's rate; the decoder plays it at twice that
-            val facts = if (merged.codec == "HE-AAC" && (merged.sampleRate ?: 0) in 1..24_000) {
+            val normalized = if (merged.codec == "HE-AAC" && (merged.sampleRate ?: 0) in 1..24_000) {
                 merged.copy(sampleRate = merged.sampleRate!! * 2)
             } else merged
+            val facts = normalized.copy(encodedBitrate = encoded)
             if (facts == old) all else all + (mediaId to facts)
         }
     }

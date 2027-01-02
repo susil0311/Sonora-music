@@ -39,4 +39,9 @@
     <string name="sonora_youtube_sync">Sign in to keep your playlists in sync.</string>
     <string name="sonora_google_sign_in">Sign in with Google</string>
     <string name="sonora_personal_phone">%1$s’s Phone</string>
+    <string name="sonora_quality_lossless">Lossless</string>
+    <string name="sonora_quality_hires">Hi-Res Lossless</string>
+    <string name="sonora_quality_high">High Quality</string>
+    <string name="sonora_quality_upgrading">Upgrading quality</string>
+    <string name="sonora_quality_atmos">Dolby Atmos</string>
 </resources>

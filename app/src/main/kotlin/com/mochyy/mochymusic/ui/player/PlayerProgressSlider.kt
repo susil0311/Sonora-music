@@ -312,7 +312,7 @@ fun PlayerProgressSlider(
     }
 
     androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().offset(y = if (sonora) (-9).dp else 0.dp).sonoraDodge(if (failureLabel == null) timeInk else null), contentAlignment = Alignment.Center) {
-        if (onQuality != null && failureLabel == null && !showLoading) SonoraQuality(onQuality)
+        if (onQuality != null && failureLabel == null && !showLoading) SonoraQuality(onQuality, active)
         Row(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,

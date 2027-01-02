@@ -19,6 +19,8 @@ data class StreamFacts(
     val sampleRate: Int? = null,
     /** from a source module, so the song's YouTube format record doesn't describe it */
     val fromModule: Boolean = false,
+    /** Selected track's encoded bitrate in bits per second, never PCM throughput. */
+    val encodedBitrate: Int? = null,
 ) {
     // the format and bitrate for discord's quality text, the bitrate comes from youtube's record of the stream and without one like lossless files and modules the sample rate stands in
     fun describe(youtubeFormat: FormatEntity?): String? {
@@ -56,6 +58,7 @@ data class StreamFacts(
         /** from YouTube's record of the format it handed over */
         fun of(format: FormatEntity): StreamFacts = StreamFacts(
             codec = codecOf(format.mimeType, format.codecs),
+            encodedBitrate = format.bitrate.takeIf { it > 0 },
             sampleRate = format.sampleRate?.takeIf { it > 0 },
         )
 
