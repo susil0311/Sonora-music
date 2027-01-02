@@ -107,8 +107,10 @@ private fun ColumnScope.YouTubeAccountsList(viewModel: ImportSyncViewModel, onSw
         val live by viewModel.liveSyncState.collectAsState()
         var removing by remember { mutableStateOf<String?>(null) }
         var opening by remember { mutableStateOf<String?>(null) }
-        val busy = switching != null || opening != null || sync.running ||
+        val switchingAccount = switching != null || opening != null
+        val syncing = sync.running ||
             live.overallStatus is com.mochyy.mochymusic.utils.SyncStatus.Syncing
+        val busy = switchingAccount || syncing
         var manage by remember { mutableStateOf(false) }
         val groups = remember(saved) { saved.sortedByDescending { it.active }.groupBy { it.group } }
         val current = saved.firstOrNull { it.active }
@@ -132,7 +134,7 @@ private fun ColumnScope.YouTubeAccountsList(viewModel: ImportSyncViewModel, onSw
                     viewModel.requestYouTubeAccounts(refresh = true)
                 }.padding(12.dp))
         }
-        if (sync.running || live.overallStatus is com.mochyy.mochymusic.utils.SyncStatus.Syncing) {
+        if (switchingAccount && syncing) {
             Text(stringResource(R.string.sonora_switch_sync_wait), color = Onb.Muted, fontSize = 13.sp)
         }
         Column(
@@ -166,10 +168,11 @@ private fun ColumnScope.YouTubeAccountsList(viewModel: ImportSyncViewModel, onSw
                 channels.forEach { channel ->
                     Row(
                         Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(18.dp))
-                            .background(ProfileRowSurface).clickable(enabled = !busy && !channel.active) {
+                            .background(ProfileRowSurface).clickable(enabled = !switchingAccount && !channel.active) {
                                 opening = channel.id
                                 scope.launch {
                                     runCatching { YouTubeSessions.select(context, channel.id) }.onSuccess {
+                                        opening = null
                                         viewModel.refreshYouTubeMeta()
                                         onSwitched()
                                     }.onFailure {
@@ -202,7 +205,7 @@ private fun ColumnScope.YouTubeAccountsList(viewModel: ImportSyncViewModel, onSw
                         channels.any { it.matches(candidate) }
                     }.forEach { account ->
                         AccountRow(account, switching == account,
-                            if (busy) null else ({ viewModel.switchYouTubeAccount(account, onSwitched) }))
+                            if (switchingAccount) null else ({ viewModel.switchYouTubeAccount(account, onSwitched) }))
                     }
                 }
             }

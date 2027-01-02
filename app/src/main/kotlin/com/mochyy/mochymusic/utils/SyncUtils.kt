@@ -262,9 +262,20 @@ class SyncUtils @Inject constructor(
         }
     }
 
+    // Automatic pulls yield at section boundaries while a switch waits for the write locks.
+    private val librarySwitch = Mutex()
+
     // Same lock order as a full pull. Do not publish a new session while
     // an old response can still write to Room or acknowledge a pending edit.
     internal suspend fun changeLibrary(change: suspend (MusicDatabase) -> Long) {
+        librarySwitch.withLock { publishLibrary(change) }
+        val expected = generation
+        syncScope.launch {
+            if (context.isSyncEnabled() && expected == generation) enqueue(SyncOperation.FullSync)
+        }
+    }
+
+    private suspend fun publishLibrary(change: suspend (MusicDatabase) -> Long) {
         manualMutex.withLock {
             dispatchMutex.withLock {
                 syncMutex.withLock {
@@ -278,10 +289,6 @@ class SyncUtils @Inject constructor(
                     }
                 }
             }
-        }
-        val expected = generation
-        syncScope.launch {
-            if (context.isSyncEnabled() && expected == generation) enqueue(SyncOperation.FullSync)
         }
     }
 
@@ -304,7 +311,7 @@ class SyncUtils @Inject constructor(
             is SyncOperation.UploadedAlbums -> if (!isFresh("uploaded_albums")) syncMutex.withLock { executeSyncUploadedAlbums() }
             is SyncOperation.ArtistsSubscriptions -> if (!isFresh("artists")) syncMutex.withLock { executeSyncArtistsSubscriptions() }
             is SyncOperation.SavedPlaylists -> if (!isFresh("playlists")) syncMutex.withLock { executeSyncSavedPlaylists(manual = false) }
-            is SyncOperation.AutoSyncPlaylists -> syncMutex.withLock { executeSyncAutoSyncPlaylists() }
+            is SyncOperation.AutoSyncPlaylists -> syncMutex.withLock { executeSyncAutoSyncPlaylists(manual = false) }
             is SyncOperation.SinglePlaylist -> syncMutex.withLock { executeSyncPlaylist(operation.browseId, operation.playlistId) }
             is SyncOperation.LikeSong -> executeLikeSong(operation.song)
             is SyncOperation.History -> if (!isFresh("history")) syncMutex.withLock {
@@ -658,6 +665,12 @@ class SyncUtils @Inject constructor(
             return@withContext
         }
 
+        fun yieldToSwitch(): Boolean {
+            if (manual || !librarySwitch.isLocked) return false
+            updateState { copy(overallStatus = SyncStatus.Idle, currentOperation = "") }
+            return true
+        }
+        if (yieldToSwitch()) return@withContext
         SyncUndo.begin(context, database)
         updateState { copy(overallStatus = SyncStatus.Syncing, currentOperation = context.getString(R.string.final_sync_starting)) }
 
@@ -669,31 +682,39 @@ class SyncUtils @Inject constructor(
                 flushPendingLikes()
             }
 
+            if (yieldToSwitch()) return@withContext
             if (context.dataStore.get(YtSyncLibraryKey, true)) {
                 executeSyncLibrarySongs()
                 delay(DB_OPERATION_DELAY_MS)
+                if (yieldToSwitch()) return@withContext
                 executeSyncUploadedSongs()
                 delay(DB_OPERATION_DELAY_MS)
             }
 
+            if (yieldToSwitch()) return@withContext
             if (context.dataStore.get(YtSyncAlbumsKey, true)) {
                 executeSyncLikedAlbums()
                 delay(DB_OPERATION_DELAY_MS)
+                if (yieldToSwitch()) return@withContext
                 executeSyncUploadedAlbums()
                 delay(DB_OPERATION_DELAY_MS)
             }
 
+            if (yieldToSwitch()) return@withContext
             if (context.dataStore.get(YtSyncArtistsKey, true)) {
                 executeSyncArtistsSubscriptions()
                 delay(DB_OPERATION_DELAY_MS)
             }
 
+            if (yieldToSwitch()) return@withContext
             if (context.dataStore.get(YtSyncPlaylistsKey, true)) {
                 val syncedBrowseIds = executeSyncSavedPlaylists(manual = manual)
                 delay(DB_OPERATION_DELAY_MS)
-                executeSyncAutoSyncPlaylists(skipBrowseIds = syncedBrowseIds)
+                if (yieldToSwitch()) return@withContext
+                executeSyncAutoSyncPlaylists(skipBrowseIds = syncedBrowseIds, manual = manual)
             }
 
+            if (yieldToSwitch()) return@withContext
             if (includeHistory && context.dataStore.get(YtPullHistoryKey, true)) {
                 delay(DB_OPERATION_DELAY_MS)
                 val pages = if (manual) HISTORY_PAGES_FULL else HISTORY_PAGES_AUTO
@@ -701,6 +722,7 @@ class SyncUtils @Inject constructor(
                     .onFailure { Timber.w(it, "History pull failed") }
             }
 
+            if (yieldToSwitch()) return@withContext
             val syncedAt = LocalDateTime.now().toEpochSecond(ZoneOffset.UTC)
             context.dataStore.edit {
                 it[YtSyncSourcesTaggedKey] = true
@@ -1406,6 +1428,10 @@ class SyncUtils @Inject constructor(
                 var skippedCount = 0
 
                 for (playlist in remotePlaylists) {
+                    if (!manual && librarySwitch.isLocked) {
+                        updateState { copy(playlists = SyncStatus.Idle) }
+                        return@withContext syncedBrowseIds
+                    }
                     try {
                         val localWrapped = localByBrowseId[playlist.id]
                         var playlistEntity = localWrapped?.playlist
@@ -1488,12 +1514,13 @@ class SyncUtils @Inject constructor(
         syncedBrowseIds
     }
 
-    private suspend fun executeSyncAutoSyncPlaylists(skipBrowseIds: Set<String> = emptySet()) = withContext(Dispatchers.IO) {
+    private suspend fun executeSyncAutoSyncPlaylists(skipBrowseIds: Set<String> = emptySet(), manual: Boolean = true) = withContext(Dispatchers.IO) {
         if (!isLoggedIn()) return@withContext
         try {
             val autoSyncPlaylists = database.playlistsByNameAsc().first()
                 .filter { it.playlist.isAutoSync && it.playlist.browseId != null && it.playlist.browseId !in skipBrowseIds }
             autoSyncPlaylists.forEach { playlist ->
+                if (!manual && librarySwitch.isLocked) return@withContext
                 try {
                     executeSyncPlaylist(playlist.playlist.browseId!!, playlist.playlist.id)
                 } catch (e: Exception) {
