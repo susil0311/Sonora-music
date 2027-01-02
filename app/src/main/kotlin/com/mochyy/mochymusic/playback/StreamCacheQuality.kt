@@ -24,6 +24,11 @@ internal object StreamCacheQuality {
     fun urlTierKey(quality: AudioQuality, networkMetered: Boolean, dataSaverActive: Boolean): String =
         effectiveTier(quality, networkMetered, dataSaverActive).name
 
+    // A known tier change deserves a new lookup, even when the old codec
+    // is acceptable. Untagged disk copies still use the format checks below.
+    fun canReuseTier(previous: String?, requested: String, offline: Boolean): Boolean =
+        offline || previous == null || previous == requested
+
     /** true when the cached format satisfies the active tier (or when offline, where any cached copy should still play) */
     fun isAcceptableForTier(
         format: FormatEntity?,

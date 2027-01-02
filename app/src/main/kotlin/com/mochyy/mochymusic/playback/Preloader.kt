@@ -174,8 +174,6 @@ class Preloader(
     // [urgent] is one the listener is waiting for, so it doesn't hold back for the playing song
     private class Song(val id: String, val lengthSec: Int?, val urgent: Boolean = false)
     private class FoundStream(val route: SourceModules.Route.Module, val at: Long = System.currentTimeMillis()) {
-        /** its first seconds are in the cache, so it can start right away */
-        @Volatile var saved = false
         val fresh get() = System.currentTimeMillis() - at < PreloadTuning.ModuleLinkFreshMs
     }
 
@@ -223,9 +221,9 @@ class Preloader(
 
     private fun songOf(item: MediaItem) = Song(item.mediaId, item.metadata?.duration?.takeIf { length -> length > 0 })
 
-    /** the stream found ahead for a starting song, handed out once if playback would still pick that module; [onlySaved] when youtube would start it faster than a module stream still loading */
-    fun takeStream(mediaId: String, onlySaved: Boolean): SourceModules.Route.Module? {
-        val found = foundStreams.remove(mediaId)?.takeIf { it.fresh && (it.saved || !onlySaved) } ?: return null
+    /** Use a resolved link once, provided this provider still has priority. */
+    fun takeStream(mediaId: String): SourceModules.Route.Module? {
+        val found = foundStreams.remove(mediaId)?.takeIf { it.fresh } ?: return null
         if (OfflineMode.isOn || !AppRoutes.isLive(Slot.Stream)) return null
         val failed = host.recentFailures(mediaId)
         val first = sourceModules.order.value.firstOrNull { it !in failed && sourceModules.isUsableForStream(it) }
@@ -331,7 +329,10 @@ class Preloader(
         val lossless = listOf("FLAC", "ALAC", "WAV").any { it in codec }
         val rate = if (lossless) PreloadTuning.LosslessBytesPerSecond else PreloadTuning.LossyBytesPerSecond
         return attempt("${song.id} from ${route.module.info.name}") { save(song, stream.url.toUri(), key, seconds, rate, source::createDataSource) }
-            ?.also { foundStreams[song.id]?.saved = true } ?: Fetch.Failed
+            ?: run {
+                foundStreams[song.id]?.takeIf { it.route === route }?.let { foundStreams.remove(song.id, it) }
+                Fetch.Failed
+            }
     }
 
     private suspend fun saveFromYouTube(song: Song, seconds: Int?): Fetch =

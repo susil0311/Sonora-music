@@ -164,7 +164,6 @@ import com.mochyy.mochymusic.constants.MiniPlayerHeight
 import com.mochyy.mochymusic.constants.NavigationBarHeight
 import com.mochyy.mochymusic.constants.SlimNavBarHeight
 import com.mochyy.mochymusic.constants.SlimNavBarKey
-import com.mochyy.mochymusic.constants.StopMusicOnTaskClearKey
 
 import com.mochyy.mochymusic.core.updater.getAutoUpdateCheckSetting
 import com.mochyy.mochymusic.core.updater.isNewerVersion
@@ -408,14 +407,8 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
         systemScaleObserver?.let { contentResolver.unregisterContentObserver(it) }
         systemScaleObserver = null
-        if (dataStore.get(StopMusicOnTaskClearKey, false) &&
-            playerConnection?.isPlaying?.value == true &&
-            isFinishing
-        ) {
-            stopService(Intent(this, MusicService::class.java))
-            // onStop already unbound serviceConnection, so guard against a double unbind aborting cleanup below
-            runCatching { unbindService(serviceConnection) }
-        }
+        // Finishing an activity is not task removal. MusicService owns the
+        // Recents preference and the player continues independently of this UI.
         rootGlassState?.discard()
         rootGlassState = null
         // the service outlives us, so take our listener off its player or a recreate leaves the old one firing

@@ -48,7 +48,8 @@ object SongVersions {
     }
 
     // the album version of a music video known only by its name and artists, for lining the video up with it; null when there isn't one
-    suspend fun songVersionId(videoTitle: String, artists: String): String? = gate.withPermit { findSong(videoTitle, artists) }?.id
+    suspend fun songVersionId(videoTitle: String, artists: String, durationSec: Int? = null): String? =
+        gate.withPermit { findSong(videoTitle, artists, durationSec) }?.id
 
     // the artist's other uploads of the same song (another release, its music video), closest length first, for when youtube won't serve this one
     suspend fun otherUploads(videoId: String, title: String, artists: String, lengthSeconds: Int): List<SongItem> {
@@ -76,9 +77,13 @@ object SongVersions {
             .toList()
     }
 
-    private suspend fun findSong(video: SongItem): SongItem? = findSong(video.title, video.artists.joinToString { it.name })
+    private suspend fun findSong(video: SongItem): SongItem? = findSong(video.title, video.artists.joinToString { it.name }, video.duration)
 
-    private suspend fun findSong(videoTitle: String, artists: String): SongItem? {
+    internal fun durationMatches(expected: Int?, candidate: Int?): Boolean =
+        expected == null || expected <= 0 || (candidate != null && candidate > 0 &&
+            abs(candidate - expected) <= STAND_IN_LENGTH_SLACK_SECONDS)
+
+    private suspend fun findSong(videoTitle: String, artists: String, durationSec: Int?): SongItem? {
         val artist = normalizeCanvasArtistName(artists)
         val title = normalizeCanvasSongTitle(stripArtistPrefix(videoTitle, artist))
         if (title.length < 2 || artist.length < 2) return null
@@ -88,8 +93,9 @@ object SongVersions {
             .filterIsInstance<SongItem>()
             .filterNot { it.isVideoSong }
         return songs.firstOrNull { song ->
-            sameRecording(videoTitle, song.title, song.album?.name) &&
-            sameTitle(normalizeCanvasSongTitle(song.title), title) &&
+            durationMatches(durationSec, song.duration) &&
+                sameRecording(videoTitle, song.title, song.album?.name) &&
+                sameTitle(normalizeCanvasSongTitle(song.title), title) &&
                 song.artists.any { sameArtist(normalizeCanvasArtistName(it.name), artist) }
         }
     }
@@ -131,7 +137,7 @@ object SongVersions {
 
     // words that mean a different recording of the song, in its title or its album's name
     private val OtherTake = Regex(
-        "\\b(?:live|acoustic|karaoke|instrumental|cover|remix|sped ?up|slowed|reverb|nightcore|piano|demo|remaster(?:ed)?|explicit|clean|8d)\\b",
+        "\\b(?:live|acoustic|karaoke|instrumental|bgm|background[ -]+score|minus[ -]?(?:one|1)|backing[ -]+track|cover|remix|sped ?up|slowed|reverb|nightcore|piano|demo|remaster(?:ed)?|explicit|clean|8d)\\b",
         RegexOption.IGNORE_CASE,
     )
 

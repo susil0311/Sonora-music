@@ -32,7 +32,7 @@ object AppMemory {
             level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND -> {
                 imageCache?.clear()
                 GlFallbackEngine.trimMemory(releasePrograms = true)
-                releaseHiddenUi(scope)
+                releaseHiddenUi(scope, pressure = true)
             }
             level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> {
                 // keep a quarter of recent thumbnails warm so quick app switches avoid re-decoding visible grids
@@ -60,7 +60,7 @@ object AppMemory {
     }
 
     // the engines and caches only the visible ui needs, freed once nothing is on screen
-    private fun releaseHiddenUi(scope: CoroutineScope) {
+    private fun releaseHiddenUi(scope: CoroutineScope, pressure: Boolean = false) {
         BlurEffectCache.clear()
         com.mochyy.mochymusic.ui.component.GlassState.discardAll()
         com.mochyy.mochymusic.ui.component.ModuleGlassShaderCache.clear()
@@ -78,6 +78,9 @@ object AppMemory {
         com.mochyy.mochymusic.ui.player.CanvasLookupStore.trimMemory()
         PlaybackLogManager.trimMemory()
         com.music.shazamkit.Shazam.clearCache()
+        // An ordinary app switch can coincide with resolving the next track.
+        // Keep the backend warm, but still trim it on real memory pressure.
+        if (!pressure && com.mochyy.mochymusic.playback.MusicService.keepStreamResources) return
         scope.launch(Dispatchers.Main) {
             CatalogBackend.releaseWebViews()
             com.mochyy.mochymusic.modules.pack.MochyPackManager.releaseOfficialPackWebViews()
