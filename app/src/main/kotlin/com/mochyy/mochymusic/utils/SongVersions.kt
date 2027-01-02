@@ -124,7 +124,8 @@ object SongVersions {
 
     private fun sameTitle(a: String, b: String) = a.isNotBlank() && a.equals(b, ignoreCase = true)
 
-    private fun sameArtist(a: String, b: String) = a.isNotBlank() && a.equals(b, ignoreCase = true)
+    private fun sameArtist(a: String, b: String) = a.isNotBlank() &&
+        com.mochyy.mochymusic.module.TrackMatcher.artistSimilarity(listOf(a.lowercase()), listOf(b.lowercase())) == 1f
 
     internal fun sameRecording(request: String, candidate: String, album: String?): Boolean {
         fun versions(value: String) = OtherTake.findAll(value).map { it.value.lowercase() }.toSet()
@@ -137,7 +138,7 @@ object SongVersions {
 
     // words that mean a different recording of the song, in its title or its album's name
     private val OtherTake = Regex(
-        "\\b(?:live|acoustic|karaoke|instrumental|bgm|background[ -]+score|minus[ -]?(?:one|1)|backing[ -]+track|cover|remix|sped ?up|slowed|reverb|nightcore|piano|demo|remaster(?:ed)?|explicit|clean|8d)\\b",
+        "\\b(?:live|acoustic|karaoke|instrumental|music[ -]+only|no[ -]+vocals?|without[ -]+vocals?|bgm|background[ -]+score|minus[ -]?(?:one|1)|backing[ -]+track|cover|remix|sped ?up|slowed|reverb|nightcore|piano|demo|remaster(?:ed)?|explicit|clean|8d)\\b",
         RegexOption.IGNORE_CASE,
     )
 

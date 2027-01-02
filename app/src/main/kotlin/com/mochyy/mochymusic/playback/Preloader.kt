@@ -227,7 +227,11 @@ class Preloader(
         if (OfflineMode.isOn || !AppRoutes.isLive(Slot.Stream)) return null
         val failed = host.recentFailures(mediaId)
         val first = sourceModules.order.value.firstOrNull { it !in failed && sourceModules.isUsableForStream(it) }
-        return found.route.takeIf { it.module.info.id == first }
+        val selected = found.route.module.info.id
+        val readySaavn = selected == com.mochyy.mochymusic.module.jiosaavn.JioSaavnModule.Id &&
+            selected !in failed && sourceModules.isUsableForStream(selected) &&
+            selected in sourceModules.order.value.takeWhile { it != SourceModules.YouTubeId }
+        return found.route.takeIf { selected == first || readySaavn }
     }
 
     /** a song the user just picked: its first seconds, when it starts on youtube; it carries on when the caller stops waiting */
@@ -311,10 +315,12 @@ class Preloader(
     private suspend fun findInModules(mediaId: String): SourceModules.Route.Module? {
         if (host.isForced(mediaId)) return null
         foundStreams[mediaId]?.takeIf { it.fresh }?.let { return it.route }
+        val version = com.mochyy.mochymusic.importer.YouTubeSessions.libraryChanges.value
         val said = ConcurrentHashMap<String, SourceModules.Answer>()
         val route = withTimeoutOrNull(PreloadTuning.ModuleTimeoutMs) {
             sourceModules.route(host.trackQuery(mediaId), host.recentFailures(mediaId), onAnswer = { id, answer -> said[id] = answer })
         } as? SourceModules.Route.Module
+        if (version != com.mochyy.mochymusic.importer.YouTubeSessions.libraryChanges.value) return null
         answers[mediaId] = said
         if (route != null) foundStreams[mediaId] = FoundStream(route)
         return route

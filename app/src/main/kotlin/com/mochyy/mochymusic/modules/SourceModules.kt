@@ -285,7 +285,10 @@ class SourceModules @Inject constructor(
         }.toMap()
         try {
             val budget = ProviderWait.ms
-            val winner = firstPlayable(answers, budget, if (slot == Slot.Stream) 550L else budget) { id, result ->
+            val winner = firstPlayable(
+                answers, budget, if (slot == Slot.Stream) 550L else budget,
+                immediateId = if (slot == Slot.Stream) JioSaavnModule.Id else null,
+            ) { id, result ->
                 val module = module(id) ?: return@firstPlayable null
                 val safe = (result as? ResolveResult.Found)?.let {
                     ModuleUrlGuard.sanitizeStream(it.stream, registry.reachOf(id))

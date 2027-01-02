@@ -30,6 +30,13 @@ object TrackMatcher {
         "piano", "acapella", "a cappella", "mashup", "reverb", "8d", "lofi", "lo-fi", "stripped",
         "commentary", "interview", "intro", "outro", "skit", "extended", "radio edit",
     )
+    // Parentheses are stripped by core(), so compare recording markers first.
+    private val recordingMarkers = listOf(
+        Regex("""\b(?:instrumental|bgm|background[ -]+score|music[ -]+only|no[ -]+vocals?|without[ -]+vocals?)\b"""),
+        Regex("""\b(?:karaoke|minus[ -]?(?:one|1)|backing[ -]+track)\b"""),
+        Regex("""\bremix\b"""),
+        Regex("""\bcover(?:[ -]+version)?\b"""),
+    )
     private val versionPatterns = versionWords.map { Regex("""\b${Regex.escape(it)}\b""") }
 
     // subtle release-edition words carry a much smaller penalty than a full remix/live mismatch
@@ -69,12 +76,22 @@ object TrackMatcher {
         val songArtists = extractArtists(listOf(song.artist), song.title)
         val artist = artistSimilarity(queryArtists, songArtists)
         if (artist < 0.45f) return 0f
+        if (queryArtists.size > 1 && songArtists.none { singleArtistSimilarity(queryArtists.first(), it) >= 0.45f }) {
+            if (title < 0.9f || durationScore(query.durationMs, song.durationMs) < 0.7f) return 0f
+        }
 
         val duration = durationScore(query.durationMs, song.durationMs)
         val albumBonus = albumBonus(query.album, song.album)
 
         val qRaw = foldText(query.title)
         val sRaw = foldText(song.title)
+        val sourceAlbum = foldText(query.album.orEmpty())
+        val targetAlbum = foldText(song.album.orEmpty())
+        if (recordingMarkers.any { marker ->
+                val requested = marker.containsMatchIn(qRaw) || marker.containsMatchIn(sourceAlbum)
+                val offered = marker.containsMatchIn(sRaw) || marker.containsMatchIn(targetAlbum)
+                requested != offered
+            }) return 0f
         val versionMismatch = versionPatterns.count { it.containsMatchIn(qRaw) != it.containsMatchIn(sRaw) }
         val editionMismatch = editionPatterns.count { it.containsMatchIn(qRaw) != it.containsMatchIn(sRaw) }
         val penalty = 0.24f * versionMismatch + 0.04f * editionMismatch
@@ -133,12 +150,17 @@ object TrackMatcher {
         val bestLead = candidateArtists.maxOf { singleArtistSimilarity(leadQ, it) }
         if (queryArtists.size == 1) return bestLead
         val others = queryArtists.drop(1).map { qa -> candidateArtists.maxOf { singleArtistSimilarity(qa, it) } }
+        // A collaboration may be listed under just one of the credited artists.
         val avgOthers = others.average().toFloat()
+        if (bestLead < 0.45f && others.any { it == 1f }) return 0.72f
         return (0.72f * bestLead + 0.28f * avgOthers).coerceIn(0f, 1f)
     }
 
+    private val thamanNames = setOf("thaman s", "ss thaman", "s s thaman", "s thaman")
+
     private fun singleArtistSimilarity(a: String, b: String): Float {
         if (a == b) return 1f
+        if (a in thamanNames && b in thamanNames) return 1f
         val wa = words(a)
         val wb = words(b)
         if (wa.isEmpty() || wb.isEmpty()) return 0f

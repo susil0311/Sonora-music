@@ -10,6 +10,7 @@ internal suspend fun <T, R : Any> firstPlayable(
     answers: Map<String, Deferred<T>>,
     deadlineMs: Long,
     graceMs: Long,
+    immediateId: String? = null,
     validate: (String, T) -> R?,
 ): R? {
     val pending = answers.entries.toMutableList()
@@ -25,6 +26,7 @@ internal suspend fun <T, R : Any> firstPlayable(
         } ?: break
         val id = pending.removeAt(index).key
         val usable = validate(id, result) ?: continue
+        if (id == immediateId) return usable
         best = usable
         until = minOf(until, elapsed() + graceMs)
         pending.subList(index, pending.size).clear()

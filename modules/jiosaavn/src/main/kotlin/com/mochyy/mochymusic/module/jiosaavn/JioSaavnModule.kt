@@ -87,7 +87,7 @@ class JioSaavnModule : SourceModule {
         diagnose(track, picks) {}
 
     override suspend fun diagnose(track: TrackQuery, picks: Map<String, String>, report: (DiagnosticStep) -> Unit): ResolveResult {
-        val key = "${track.title}|${track.artists.joinToString(",")}"
+        val key = "${track.title}|${track.artists.joinToString(",")}|${track.album}|${track.durationMs}|${track.isrc}"
         val missedAt = misses[key]
         if (missedAt != null && System.currentTimeMillis() - missedAt < MissMemoryMs) {
             report(DiagnosticStep("Find the song", false, "Not on JioSaavn"))

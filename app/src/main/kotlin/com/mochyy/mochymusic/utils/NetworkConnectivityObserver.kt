@@ -17,13 +17,24 @@ class NetworkConnectivityObserver(context: Context) {
     val networkStatus: kotlinx.coroutines.flow.Flow<Boolean> = _networkStatus.asStateFlow()
 
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        private var current: Network? = null
+
+        override fun onAvailable(network: Network) {
+            // Keep the previous status until validation arrives for the new default.
+            current = network
+        }
+
         // Availability can precede validation after Wi-Fi or mobile handover.
         override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+            if (current != null && current != network) return
+            current = network
             _networkStatus.value = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
                 capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
         }
 
         override fun onLost(network: Network) {
+            if (current != network) return
+            current = null
             _networkStatus.value = false
         }
     }

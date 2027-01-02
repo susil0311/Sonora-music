@@ -6,6 +6,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TrackMatcherTest {
+    @Test fun rejectsUnrequestedTakesBeforeTitleCleanup() {
+        val query = TrackQuery(title = "Example", artists = listOf("Thaman S"), durationMs = 200_000L)
+        for (label in listOf("BGM", "Instrumental", "No Vocals", "Karaoke", "Remix", "Cover")) {
+            val song = CatalogTrack("id", "Example", "Thaman S", album = label, durationMs = 200_000L)
+            assertTrue(TrackMatcher.ranked(query, listOf(song)).isEmpty())
+        }
+        assertNotNull(TrackMatcher.best(query, listOf(CatalogTrack("id", "Example", "SS Thaman", durationMs = 200_000L))))
+    }
+
+    @Test fun secondaryCreditNeedsMatchingTitleAndLength() {
+        val query = TrackQuery(title = "Example", artists = listOf("Composer", "Singer"), durationMs = 200_000L)
+        val valid = CatalogTrack("a", "Example", "Singer", durationMs = 202_000L)
+        val unrelated = CatalogTrack("b", "Example", "Singer", durationMs = 260_000L)
+        assertEquals(listOf("a"), TrackMatcher.ranked(query, listOf(unrelated, valid)).map { it.track.id })
+    }
+
 
     @Test
     fun matchesAccentedAndDecoratedTitles() {

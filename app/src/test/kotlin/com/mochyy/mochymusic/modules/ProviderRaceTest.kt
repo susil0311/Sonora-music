@@ -30,6 +30,17 @@ class ProviderRaceTest {
     }
 
     @Test
+    fun readyStreamDoesNotWaitForSlowerPreference() = runBlocking {
+        val slow = CompletableDeferred<String>()
+        val answers = mapOf("slow" to slow, "ready" to CompletableDeferred("ok"))
+        val result = firstPlayable(answers, 2_000, 500, immediateId = "ready") { id, _ ->
+            if (id == "ready") slow.complete("ok")
+            id
+        }
+        assertEquals("ready", result)
+    }
+
+    @Test
     fun rejectedResponsesDoNotStartGrace() = runBlocking {
         val preferred = CompletableDeferred<String>()
         val answers = mapOf("preferred" to preferred, "invalid" to CompletableDeferred("bad"))
