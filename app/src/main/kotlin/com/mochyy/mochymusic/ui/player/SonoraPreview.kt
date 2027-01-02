@@ -58,8 +58,14 @@ internal fun SonoraPreview(
         com.mochyy.mochymusic.constants.SonoraMotionKey, defaultValue = true,
     )
     val animate = motion && com.mochyy.mochymusic.ui.utils.AppMotion.enabled
+    val timeline = remember(lines) { SonoraTimeline(lines) }
     val current by remember(lines, clock, lyricsOpen) {
-        derivedStateOf(structuralEqualityPolicy()) { if (lyricsOpen) -1 else sonoraSungIndex(lines, clock()) }
+        derivedStateOf(structuralEqualityPolicy()) {
+            if (lyricsOpen) return@derivedStateOf -1
+            val now = clock()
+            val index = timeline.current(now)
+            if (index in lines.indices && timeline.finished(index, now)) timeline.anchor(now, index) else index
+        }
     }
     val provider = entity?.provider?.takeIf {
         loaded && it.isNotBlank() && it != "Unknown" &&
@@ -225,16 +231,28 @@ internal fun rememberPlayerLyricClock(connection: PlayerConnection, enabled: Boo
     val running = visible && track != null
     val playing by connection.isEffectivelyPlaying.collectAsState()
     val offset by connection.lyricsOffsetMs.collectAsState()
-    // Visible rows retain this clock while the activity is stopped.
-    // Pause frame sampling without replacing their position state.
-    val position = remember(connection, track) {
+    // A stopped composition can miss a complete false -> true visibility cycle.
+    // Rebind the clock on focus return even if the track and play state are unchanged.
+    val view = androidx.compose.ui.platform.LocalView.current
+    var foreground by remember(view) { mutableIntStateOf(0) }
+    DisposableEffect(view) {
+        val observer = view.viewTreeObserver
+        val listener = android.view.ViewTreeObserver.OnWindowFocusChangeListener { focused ->
+            if (focused) foreground++
+        }
+        observer.addOnWindowFocusChangeListener(listener)
+        onDispose {
+            if (observer.isAlive) observer.removeOnWindowFocusChangeListener(listener)
+        }
+    }
+    val position = remember(connection, track, foreground) {
         mutableLongStateOf(if (running) connection.effectivePositionMs else 0L)
     }
-    LaunchedEffect(connection, track, running, playing) {
+    LaunchedEffect(connection, track, running, playing, position) {
         if (!running) return@LaunchedEffect
         position.longValue = connection.effectivePositionMs
         if (!playing) {
-            connection.progressState.collect { position.longValue = it.position }
+            connection.progressState.collect { position.longValue = connection.effectivePositionMs }
             return@LaunchedEffect
         }
         val engine = LyricClock(connection.effectivePositionMs)

@@ -347,7 +347,7 @@ fun LyricsGlowLine(
     val baseSize = when {
         !sonoraTypography -> LyricsFontSize
         background -> backingSp.sp
-        tamil && compact -> if (syncedLine) 31.sp else 28.sp
+        tamil && compact -> if (syncedLine) 32.sp else 29.sp
         else -> baseSp.sp
     }
     val lineSize = if (tamil) (baseSize.value + tamilSizeDelta).sp else baseSize
@@ -1499,14 +1499,25 @@ private fun rememberBackingExpand(
     lineAmplitudeProvider: () -> Float,
     am: Boolean,
 ): () -> Float {
-    val leadIn = if (am) 0.95 else BackingLeadInSec
-    val tail = if (am) 0.25 else BackingTailSec
+    val leadIn = BackingLeadInSec
+    val tail = BackingTailSec
     val firstStart = remember(words) { words?.firstOrNull()?.startTime }
     val lastEnd = remember(words) { words?.lastOrNull()?.endTime }
     // untimed backing vocals simply follow the parent line amplitude without running a 120 hz frame loop
     if (firstStart == null || lastEnd == null) {
         val currentAmplitude = androidx.compose.runtime.rememberUpdatedState(lineAmplitudeProvider)
         return remember { { currentAmplitude.value().coerceIn(0f, 1f) } }
+    }
+
+    // Read the snapshot clock directly so a seek or return from another app
+    // never waits for a sleeping backing-vocal coroutine.
+    if (am) {
+        val reveal = remember(firstStart, lastEnd, positionProvider) {
+            derivedStateOf(androidx.compose.runtime.structuralEqualityPolicy<Float>()) {
+                backingReveal(positionProvider(), firstStart, lastEnd)
+            }
+        }
+        return remember(reveal) { { reveal.value } }
     }
 
     val state = remember(words) { mutableFloatStateOf(0f) }
@@ -1553,6 +1564,13 @@ private fun rememberBackingExpand(
 
 private val BackingVocalFontSize = 20.sp
 private val BackingVocalLineHeight = 26.sp
+
+internal fun backingReveal(nowMs: Long, startSec: Double, endSec: Double): Float {
+    val now = nowMs / 1000.0
+    val opening = smoothstep(((now - startSec + 0.25) / 0.40).toFloat())
+    val closing = smoothstep(((now - endSec) / 0.45).toFloat())
+    return opening * (1f - closing)
+}
 
 private fun smoothstep(t: Float): Float {
     val x = t.coerceIn(0f, 1f)

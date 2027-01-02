@@ -318,10 +318,11 @@ fun LyricsScreen(
     val framePosition = sharedPosition ?: rememberPlayerLyricClock(
         playerConnection, sonoraLyrics && !unsynced && lines.isNotEmpty(),
     )
+    val timeline = remember(lines, amSynced) { if (amSynced) SonoraTimeline(lines) else null }
     val currentIndex by remember(lines, unsynced, sonoraLyrics, progress, lyricsOffsetMs, framePosition) {
         derivedStateOf(structuralEqualityPolicy()) { when {
             unsynced -> -1
-            sonoraLyrics -> sonoraSungIndex(lines, framePosition())
+            timeline != null -> timeline.current(framePosition())
             else -> LyricsUtils.findCurrentLineIndex(lines, progress.value.position + lyricsOffsetMs.value)
         } }
     }
@@ -330,7 +331,7 @@ fun LyricsScreen(
         derivedStateOf(structuralEqualityPolicy()) {
             if (unsynced) -1 else {
                 val now = if (sonoraLyrics) framePosition() else progress.value.position + lyricsOffsetMs.value
-                anchorFromIndex(lines, now, sonoraLyrics, currentIndex)
+                timeline?.anchor(now, currentIndex) ?: anchorFromIndex(lines, now, false, currentIndex)
             }
         }
     }
@@ -345,7 +346,7 @@ fun LyricsScreen(
             if (!sonoraLyrics || !sonoraMotion || unsynced) return@derivedStateOf anchorIndex
             val now = framePosition()
             val lead = leads.getOrElse(currentIndex) { initialLead }
-            val next = lyricAnchorIndex(lines, now + lead, true)
+            val next = timeline?.anchor(now + lead) ?: anchorIndex
             if (next in lines.indices && next >= anchorIndex) next else anchorIndex
         }
     }
@@ -359,7 +360,7 @@ fun LyricsScreen(
     }
 
     // every instrumental gap as its own list row, built up front so the list stops jumping, a gap grows in when it starts and collapses with the recenter scroll
-    val rows = remember(lines) { buildLyricRows(lines) }
+    val rows = remember(lines, timeline) { buildLyricRows(lines, timeline) }
 
     /** Lyric line index -> its row in [rows]. Gap rows sit between lines, so the two differ. */
     val rowOfLine = remember(rows, lines) {
@@ -865,8 +866,11 @@ fun LyricsScreen(
 
                                 // worked out per row, so a line change only recomposes the few rows whose look changes
                                 val look by remember(index, lines, unsynced, framePosition, sonoraLyrics, progress, lyricsOffsetMs) {
-                                    derivedStateOf {
-                                        lineLook(index, currentIndex, anchorIndex, unsynced, activeInterlude != NoInterlude, sonoraLyrics)
+                                    derivedStateOf(structuralEqualityPolicy<LineLook>()) {
+                                        val base = lineLook(index, currentIndex, anchorIndex, unsynced, activeInterlude != NoInterlude, sonoraLyrics)
+                                        if (timeline != null && base.state == LyricsLineState.ACTIVE &&
+                                            anchorIndex < currentIndex && timeline.finished(index, framePosition())
+                                        ) LineLook(LyricsLineState.PAST, 1, 1) else base
                                     }
                                 }
                                 val state = look.state
@@ -875,12 +879,13 @@ fun LyricsScreen(
                                 val shown = rememberShownLyric(entry, romanizeAsMain)
                                 val rowIndex = rowOfLine[index]
                                 val singer = remember(lines, index, sonoraLyrics, useAgentAlignment) {
-                            if (sonoraLyrics && useAgentAlignment && entry.isBackground) {
-                                lines.subList(0, index).lastOrNull { !it.isBackground }
-                                    ?: lines.firstOrNull { !it.isBackground } ?: entry
-                            } else entry
-                        }
-                        val lineAlignment = alignmentFor(singer, useAgentAlignment, mirrored)
+                                    if (sonoraLyrics && useAgentAlignment && entry.isBackground) {
+                                        lines.subList(0, index).lastOrNull { !it.isBackground }
+                                            ?: lines.firstOrNull { !it.isBackground } ?: entry
+                                    } else entry
+                                }
+                                val lineAlignment = if (sonoraLyrics && entry.agent == "v1000") LyricsAlignment.CENTER
+                                else alignmentFor(singer, useAgentAlignment, mirrored)
                                 // any alignment grows from the card: a centred or right-aligned line measures where its words start
                                 val growsFromCard by remember(index, lines, morph) {
                                     derivedStateOf { morph != null && index == cardLine }
@@ -1015,9 +1020,9 @@ internal const val NoInterlude = Int.MIN_VALUE
 
 // The shared Mochy finder anticipates by 300 ms. Sonora highlights at the
 // timestamp itself, including the first frame of the new word.
-internal fun sonoraSungIndex(lines: List<LyricsEntry>, positionMs: Long): Int {
+internal fun sonoraSungIndex(lines: List<LyricsEntry>, positionMs: Long, endMs: Long = LyricsUtils.lyricsEndMs(lines)): Int {
     if (lines.isEmpty()) return -1
-    if (positionMs >= LyricsUtils.lyricsEndMs(lines)) return lines.size
+    if (positionMs >= endMs) return lines.size
     var low = 0
     var high = lines.size
     while (low < high) {
@@ -1128,7 +1133,7 @@ internal sealed interface LyricRow {
     }
 }
 
-internal fun buildLyricRows(lines: List<LyricsEntry>): List<LyricRow> {
+internal fun buildLyricRows(lines: List<LyricsEntry>, timeline: SonoraTimeline? = null): List<LyricRow> {
     if (lines.isEmpty()) return emptyList()
     val rows = ArrayList<LyricRow>(lines.size + 4)
 
@@ -1140,7 +1145,7 @@ internal fun buildLyricRows(lines: List<LyricsEntry>): List<LyricRow> {
     for (index in lines.indices) {
         rows.add(LyricRow.Line(index, lines[index]))
         val next = lines.getOrNull(index + 1) ?: continue
-        val gapStart = LyricsUtils.lineEndMs(lines, index)
+        val gapStart = timeline?.endThrough(index) ?: LyricsUtils.lineEndMs(lines, index)
         if (next.time - gapStart >= MinInterludeGapMs) {
             rows.add(LyricRow.Interlude(afterIndex = index, startMs = gapStart, endMs = next.time))
         }
