@@ -5,8 +5,8 @@
     <string name="module_adds_canvas">Canvas</string>
 
     <string name="byos_offline_badge">Mode local hors ligne</string>
-    <string name="byos_no_pack_title">Aucun pack source installé</string>
-    <string name="byos_no_pack_body">Sonora fonctionne localement hors ligne tant que vous n\'ajoutez pas un pack source .mochypck pour le streaming, la recherche, les pochettes ou les paroles.</string>
+    <string name="byos_no_pack_title">Catalogue indisponible</string>
+    <string name="byos_no_pack_body">Votre musique locale reste disponible. Vérifiez les sources musicales activées dans Modules.</string>
     <string name="byos_import_pack">Importer un .mochypck</string>
     <string name="byos_open_modules">Gérer les modules &amp; packs</string>
 

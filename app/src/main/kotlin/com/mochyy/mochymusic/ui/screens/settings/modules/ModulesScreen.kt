@@ -87,6 +87,7 @@ private val HubShelves = listOf(
 
 @Composable
 fun ModulesScreen(navController: NavController, viewModel: ModulesViewModel = hiltViewModel()) {
+    val startupComplete by viewModel.startupComplete.collectAsState()
     val entries by viewModel.entries.collectAsState()
     val packs by viewModel.installedPacks.collectAsState()
     val offered by viewModel.specials.offered.collectAsState()
@@ -124,6 +125,10 @@ fun ModulesScreen(navController: NavController, viewModel: ModulesViewModel = hi
                 letterSpacing = (-0.03).em, color = Color.White,
                 modifier = Modifier.padding(top = 10.dp, bottom = 8.dp),
             )
+            if (!startupComplete && entries.isEmpty()) {
+                androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+                return@Column
+            }
             HubShelves.chunked(columns).forEach { row ->
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     row.forEach { category ->

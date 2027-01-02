@@ -58,6 +58,7 @@ class ModulesViewModel @Inject constructor(
     val specials: com.mochyy.mochymusic.modules.special.SpecialPacks,
 ) : ViewModel() {
 
+    val startupComplete = registry.startupComplete
     val entries = modules.entries
 
     /** installed .mochypck binary packs */
@@ -109,9 +110,11 @@ class ModulesViewModel @Inject constructor(
     val checkingUpdate: StateFlow<String?> = _checkingUpdate.asStateFlow()
 
     init {
-        modules.refresh()
-        // a quiet look for newer copies each time the modules open; each source is only really asked a few times a day
-        viewModelScope.launch { runCatching { registry.checkUpdates(force = false) } }
+        viewModelScope.launch(Dispatchers.IO) {
+            registry.awaitStartup()
+            modules.refresh()
+            runCatching { registry.checkUpdates(force = false) }
+        }
     }
 
     /** asks one module's github project or link for a newer copy right now */

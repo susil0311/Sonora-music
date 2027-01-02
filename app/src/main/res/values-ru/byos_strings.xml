@@ -5,8 +5,8 @@
     <string name="module_adds_canvas">Canvas</string>
 
     <string name="byos_offline_badge">Локальный офлайн-режим</string>
-    <string name="byos_no_pack_title">Пакет источников не установлен</string>
-    <string name="byos_no_pack_body">Sonora работает локально в офлайн-режиме, пока вы не добавите пакет источников .mochypck для стриминга, поиска, обложек или текстов песен.</string>
+    <string name="byos_no_pack_title">Каталог недоступен</string>
+    <string name="byos_no_pack_body">Музыка на устройстве по-прежнему доступна. Проверьте включённые источники музыки в разделе «Модули».</string>
     <string name="byos_import_pack">Импортировать .mochypck</string>
     <string name="byos_open_modules">Управление модулями и пакетами</string>
 

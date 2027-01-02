@@ -742,6 +742,7 @@ fun HomeScreen(
     val offlineHome by rememberPreference(com.mochyy.mochymusic.constants.OfflineModeKey, defaultValue = false)
     val pageSignal by viewModel.pageSignal.collectAsStateWithLifecycle()
     val youtubeSignedIn = rememberYouTubeSignedIn()
+    val providersReady by viewModel.providersReady.collectAsStateWithLifecycle()
     val catalogAvailable by com.mochyy.mochymusic.backend.CatalogBackend.isAvailable.collectAsState()
     // keeplistening stays null until the first local load lands, and right after a launch home shows its bones through the intro and reveals its content after
     val launchHold = rememberLaunchHold()
@@ -1502,7 +1503,7 @@ fun HomeScreen(
                     }
                 }
 
-                if (!launchHold && !catalogAvailable && activeHomeServiceName == null) {
+                if (!launchHold && providersReady && !offlineHome && !catalogAvailable && activeHomeServiceName == null) {
                     item(key = "byos_offline_banner", contentType = "byos_banner") {
                         ByosOfflineBanner(
                             onOpenModules = {

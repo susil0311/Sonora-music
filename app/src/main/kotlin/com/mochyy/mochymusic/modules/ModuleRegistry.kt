@@ -31,6 +31,9 @@ import com.mochyy.mochymusic.module.ModuleStorage
 import com.mochyy.mochymusic.module.WebCheck
 import com.mochyy.mochymusic.module.bridge.BridgedModule
 import com.mochyy.mochymusic.module.jiosaavn.JioSaavnModule
+import com.mochyy.mochymusic.module.applemusic.AppleMusicModule
+import com.mochyy.mochymusic.module.navidrome.NavidromeModule
+import com.mochyy.mochymusic.module.spotify.SpotifyModule
 import com.mochyy.mochymusic.module.monochrome.MonochromeModule
 import com.mochyy.mochymusic.modules.code.CodeModules
 import com.mochyy.mochymusic.modules.code.CodeSkinModule
@@ -266,6 +269,8 @@ class ModuleRegistry @Inject constructor(
 
     // Load the built-in services before publishing routes, including on first launch.
     private val startup: Job
+    private val _startupComplete = MutableStateFlow(false)
+    val startupComplete = _startupComplete.asStateFlow()
 
     init {
         // the hit rates the graph's smart sort reads, loaded before the first song asks anyone
@@ -278,6 +283,10 @@ class ModuleRegistry @Inject constructor(
         // only pre-warm the isolated sandbox when a community pack actually has an enabled provider
         if (MochyPackManager.savedPacks(prefs).any { pack -> !pack.official && pack.providerIds.any(::isEnabled) }) {
             PackSandbox.warm(context)
+        }
+        // a graph edit hands every backend its new providers without loading anything again
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            graphStore.graph.drop(1).collect { refresh() }
         }
         // lyrics modules have to be in the lyrics sources before the first song asks for lyrics
         startup = scope.launch {
@@ -300,6 +309,7 @@ class ModuleRegistry @Inject constructor(
                 }
             }
         }
+        startup.invokeOnCompletion { _startupComplete.value = true }
         scope.launch {
             UnverifiedCode.allowedUntil(context).collectLatest { until ->
                 matchUnverifiedCode(UnverifiedCode.isAllowed(context))
@@ -309,8 +319,6 @@ class ModuleRegistry @Inject constructor(
                 }
             }
         }
-        // a graph edit hands every backend its new providers without loading anything again
-        scope.launch { graphStore.graph.drop(1).collect { refresh() } }
     }
 
     // the first app graph comes from the settings people already had, once the modules it talks about are loaded
@@ -404,24 +412,26 @@ class ModuleRegistry @Inject constructor(
 
     fun refresh() {
         val order = savedOrder()
-        val list = modules.map { (module, origin) ->
+        val list = modules.mapNotNull { (module, origin) ->
             val id = module.info.id
-            ModuleEntry(
-                module = module,
-                origin = origin,
-                enabled = isEnabled(id),
-                picks = picks(id),
-                account = module.accountState(),
-                fields = runCatching { (module as? ModuleFields)?.fields }.getOrNull().orEmpty(),
-                values = valuesFor(module),
-                addedAt = prefs.getLong("added_$id", 0L).takeIf { it > 0L },
-                // copies from before this was kept count from when they were first added
-                installedAt = prefs.getLong("installed_$id", 0L).takeIf { it > 0L } ?: prefs.getLong("added_$id", 0L).takeIf { it > 0L },
-                source = updates.source(id),
-                update = updates.update(id),
-                checkedAt = updates.checkedAt(id),
-                ranges = (module as? FieldRanges)?.ranges.orEmpty(),
-            )
+            providerOrNull(id) {
+                ModuleEntry(
+                    module = module,
+                    origin = origin,
+                    enabled = isEnabled(id),
+                    picks = picks(id),
+                    account = module.accountState(),
+                    fields = runCatching { (module as? ModuleFields)?.fields }.getOrNull().orEmpty(),
+                    values = valuesFor(module),
+                    addedAt = prefs.getLong("added_$id", 0L).takeIf { it > 0L },
+                    // copies from before this was kept count from when they were first added
+                    installedAt = prefs.getLong("installed_$id", 0L).takeIf { it > 0L } ?: prefs.getLong("added_$id", 0L).takeIf { it > 0L },
+                    source = updates.source(id),
+                    update = updates.update(id),
+                    checkedAt = updates.checkedAt(id),
+                    ranges = (module as? FieldRanges)?.ranges.orEmpty(),
+                )
+            }
         }.sortedBy { entry -> order.indexOf(entry.id).let { if (it < 0) Int.MAX_VALUE else it } }
         // new modules take their places in the graph first, so what they add works without opening it
         val installed = SlotCandidates.installed(list)
@@ -1105,12 +1115,27 @@ class ModuleRegistry @Inject constructor(
 
     // ---- loading --------------------------------------------------------------------------------
 
+    // A broken optional provider must not prevent publication of every other provider.
+    private inline fun <T> providerOrNull(id: String, block: () -> T): T? = try {
+        block()
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Timber.tag(Tag).w(e, "Could not initialize provider %s", id)
+        null
+    } catch (e: LinkageError) {
+        Timber.tag(Tag).w(e, "Incompatible provider %s", id)
+        null
+    }
+
     private fun load(): List<Pair<MochyModule, ModuleOrigin>> {
         val core = MochyPackManager.loadSonora(context, prefs)
         val services = core?.providers.orEmpty().map { it.module to ModuleOrigin.BuiltIn }
         coreIds = services.map { it.first.info.id }.toSet()
         coreGrant = core?.info?.let { ModuleOrigin.Pack(it.packId, it.name, it.packSha256, official = true) }
-        val builtIn = listOf<MochyModule>(MonochromeModule(), JioSaavnModule()).map { it to ModuleOrigin.BuiltIn }
+        val builtIn = listOf<MochyModule>(
+            MonochromeModule(), JioSaavnModule(), SpotifyModule(), AppleMusicModule(), NavidromeModule(),
+        ).map { it to ModuleOrigin.BuiltIn }
         val apps = discover()
         val savedCode = savedCodeModules()
         CodeModules.tidy(context, savedCode.map { it.optString("folder") }.toSet())
@@ -1156,9 +1181,13 @@ class ModuleRegistry @Inject constructor(
         migrateMonochromeSwitch()
         return (services + builtIn.filter { it.first.info.id !in replacing } + officialProviders + apps + code + web + local + community + scripts)
             .distinctBy { it.first.info.id }
-            .onEach { (module, origin) ->
-                module.attach(hostFor(module, origin))
-                handValues(module)
+            .mapNotNull { pair ->
+                val (module, origin) = pair
+                providerOrNull(module.info.id) {
+                    module.attach(hostFor(module, origin))
+                    handValues(module)
+                    pair
+                }
             }
     }
 
@@ -1200,7 +1229,7 @@ class ModuleRegistry @Inject constructor(
         private val domain = "module:$safeId"
         // only packs signed with mochy's key are trusted like mochy's own modules; a community pack gets every guard a zip gets
         private val official = grantIdentity(origin, id)?.official == true
-        private val builtIn = id in BuiltInIds || official
+        private val builtIn = origin == ModuleOrigin.BuiltIn || official
         private val script = origin is ModuleOrigin.Code && origin.unverified
         private fun accessible() = !script || (UnverifiedCode.active() && isEnabled(id) &&
             loaded?.any { it.first === module } == true)
@@ -1306,7 +1335,9 @@ class ModuleRegistry @Inject constructor(
 
     companion object {
         private const val LocalNetworkKey = "local_network_"
-        private val BuiltInIds = setOf(MonochromeModule.Id, JioSaavnModule.Id)
+        private val BuiltInIds = setOf(
+            MonochromeModule.Id, JioSaavnModule.Id, SpotifyModule.Id, AppleMusicModule.Id, NavidromeModule.Id,
+        )
         private const val Tag = "ModuleRegistry"
         private const val WebModulesKey = "web_modules"
         private const val LocalModulesKey = "local_modules"

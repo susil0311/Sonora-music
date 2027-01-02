@@ -3,8 +3,8 @@
     <string name="module_adds_catalog">Catálogo y búsqueda</string>
     <string name="module_adds_cover">Portadas</string>
     <string name="byos_offline_badge">Modo local sin conexión</string>
-    <string name="byos_no_pack_title">Ningún paquete de fuentes instalado</string>
-    <string name="byos_no_pack_body">Sonora funciona localmente sin conexión hasta que añadas un paquete de fuentes .mochypck para streaming, búsqueda, portadas o letras.</string>
+    <string name="byos_no_pack_title">Catálogo no disponible</string>
+    <string name="byos_no_pack_body">La música local sigue disponible. Revisa las fuentes de música activadas en Módulos.</string>
     <string name="byos_import_pack">Importar .mochypck</string>
     <string name="byos_open_modules">Administrar módulos y paquetes</string>
     <string name="modules_pack_verified">Paquete oficial verificado</string>

@@ -63,11 +63,11 @@ class SourceModules @Inject constructor(
         if (!prefs.getBoolean("order_monochrome_first", false)) {
             saved = listOf(MonochromeModule.Id) + saved.filter { it != MonochromeModule.Id }
             prefs.edit {
-                putString("provider_order", (saved + KnownOrder).distinct().joinToString(","))
+                putString("provider_order", completeOrder(saved).joinToString(","))
                 putBoolean("order_monochrome_first", true)
             }
         }
-        return (saved + KnownOrder).distinct()
+        return completeOrder(saved)
     }
 
     fun setOrder(ids: List<String>) {
@@ -89,7 +89,7 @@ class SourceModules @Inject constructor(
 
     private fun readDownloadOrder(): List<String> {
         val saved = prefs.getString("download_order", null)?.split(',')?.filter { it.isNotBlank() }
-        if (saved != null) return (saved + KnownOrder).distinct()
+        if (saved != null) return completeOrder(saved)
         val copy = _order.value
         prefs.edit { putString("download_order", copy.joinToString(",")) }
         return copy
@@ -393,7 +393,13 @@ class SourceModules @Inject constructor(
         private const val SaverOption = "high"
         /** youtube music in the provider order: not a module, and needs no account */
         const val YouTubeId = "youtube"
-        // modules added later (jiosaavn, link modules) aren't listed: refresh slots them in just ahead of youtube, where they get asked
+        // Keep saved positions. Bundled sources must be reachable before opening Modules.
+        internal fun completeOrder(saved: List<String>): List<String> {
+            val result = (saved + KnownOrder).distinct().toMutableList()
+            if (JioSaavnModule.Id !in result) result.add(result.indexOf(YouTubeId), JioSaavnModule.Id)
+            return result
+        }
+
         private val KnownOrder = listOf(MonochromeModule.Id, ServiceIds.NAVIDROME, ServiceIds.APPLE_MUSIC, YouTubeId)
     }
 }

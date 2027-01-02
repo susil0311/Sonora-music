@@ -5,8 +5,8 @@
     <string name="module_adds_canvas">Canvas</string>
 
     <string name="byos_offline_badge">Chế độ ngoại tuyến cục bộ</string>
-    <string name="byos_no_pack_title">Chưa cài gói nguồn</string>
-    <string name="byos_no_pack_body">Sonora chạy ngoại tuyến cục bộ cho đến khi bạn thêm gói nguồn .mochypck cho phát trực tuyến, tìm kiếm, ảnh bìa hoặc lời bài hát.</string>
+    <string name="byos_no_pack_title">Danh mục không khả dụng</string>
+    <string name="byos_no_pack_body">Bạn vẫn có thể nghe nhạc trên thiết bị. Hãy kiểm tra các nguồn nhạc đã bật trong phần Mô-đun.</string>
     <string name="byos_import_pack">Nhập .mochypck</string>
     <string name="byos_open_modules">Quản lý mô-đun &amp; gói</string>
 

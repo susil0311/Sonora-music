@@ -5,8 +5,8 @@
     <string name="module_adds_canvas">Canvas</string>
 
     <string name="byos_offline_badge">Modo local e off-line</string>
-    <string name="byos_no_pack_title">Nenhum pacote de fontes instalado</string>
-    <string name="byos_no_pack_body">O Sonora funciona localmente e sem conexão até você adicionar um pacote de fontes .mochypck para streaming, pesquisa, capas ou letras.</string>
+    <string name="byos_no_pack_title">Catálogo indisponível</string>
+    <string name="byos_no_pack_body">Sua música local continua disponível. Confira as fontes de música ativadas em Módulos.</string>
     <string name="byos_import_pack">Importar .mochypck</string>
     <string name="byos_open_modules">Gerenciar módulos e pacotes</string>
 

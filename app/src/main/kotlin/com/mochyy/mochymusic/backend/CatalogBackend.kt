@@ -52,9 +52,9 @@ import java.io.IOException
 import java.net.Proxy
 import kotlin.random.Random
 
-/** thrown when a caller asks for online catalog data while no catalog .mochypck is installed */
+/** thrown when a caller asks for online catalog data before a catalog provider is active */
 class NoBackendInstalledException(
-    message: String = "No source pack (.mochypck) installed. Sonora is running in local offline mode.",
+    message: String = "The music catalog is unavailable. Check the enabled music sources in Modules.",
 ) : IOException(message)
 
 /** thrown when the pack was asked and came back empty handed, so playback can tell that apart from a broken connection */

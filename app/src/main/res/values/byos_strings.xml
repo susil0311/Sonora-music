@@ -5,8 +5,8 @@
     <string name="module_adds_canvas">Canvas</string>
 
     <string name="byos_offline_badge">Local offline mode</string>
-    <string name="byos_no_pack_title">No source pack installed</string>
-    <string name="byos_no_pack_body">Sonora runs locally offline until you add a .mochypck source pack for streaming, search, covers, or lyrics.</string>
+    <string name="byos_no_pack_title">Music catalog unavailable</string>
+    <string name="byos_no_pack_body">You can still play local music. Check which music sources are enabled in Modules.</string>
     <string name="byos_import_pack">Import .mochypck</string>
     <string name="byos_open_modules">Manage modules &amp; packs</string>
 

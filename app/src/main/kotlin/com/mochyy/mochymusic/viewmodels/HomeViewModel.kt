@@ -107,6 +107,7 @@ class HomeViewModel @Inject constructor(
     @ApplicationContext val context: Context,
     val database: MusicDatabase,
     val syncUtils: SyncUtils,
+    private val registry: dagger.Lazy<com.mochyy.mochymusic.modules.ModuleRegistry>,
     musicImportService: com.mochyy.mochymusic.importer.MusicImportService,
 ) : ViewModel() {
     private val libraryChanges = com.mochyy.mochymusic.importer.YouTubeSessions.libraryChanges
@@ -115,6 +116,7 @@ class HomeViewModel @Inject constructor(
     private val homeFeedCache = HomeFeedCache(context)
 
     val isRefreshing = MutableStateFlow(false)
+    val providersReady = MutableStateFlow(false)
     val isLoading = MutableStateFlow(false)
 
     private val quickPicksEnum = context.dataStore.data.map {
@@ -1104,6 +1106,8 @@ class HomeViewModel @Inject constructor(
         isLoading.value = false
 
         val offlineMode = context.dataStore.get(OfflineModeKey, false)
+        // Local rows are already visible. Only network routing depends on the registry.
+        if (!offlineMode) registry.get().awaitStartup()
         val hasCatalog = CatalogBackend.isAvailable.value
         val activeService = ServiceHomeProvider.activeHomeModule()
         activeHomeServiceName.value = activeService?.info?.name
@@ -1516,6 +1520,7 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             // its database writes ripple through every Home row; not while the launch intro plays
             com.mochyy.mochymusic.ui.launch.LaunchGate.awaitIntro()
+            registry.get().awaitStartup()
             syncUtils.tryAutoSync()
         }
 
@@ -1561,7 +1566,10 @@ class HomeViewModel @Inject constructor(
         }
 
         viewModelScope.launch(Dispatchers.IO) {
-            // automatically load catalog shelves as soon as a user installs a .mochypck catalog backend
+            // Let local content render during startup. Do not interpret a pending
+            // catalog as an uninstall, or miss a provider that published before collection.
+            registry.get().awaitStartup()
+            providersReady.value = true
             var seenInitial = false
             CatalogBackend.isAvailable.collect { available ->
                 if (!seenInitial) {

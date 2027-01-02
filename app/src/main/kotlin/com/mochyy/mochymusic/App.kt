@@ -65,6 +65,9 @@ class App : Application(), SingletonImageLoader.Factory {
     @Inject
     lateinit var musicDatabase: dagger.Lazy<com.mochyy.mochymusic.db.MusicDatabase>
 
+    @Inject
+    lateinit var moduleRegistry: dagger.Lazy<com.mochyy.mochymusic.modules.ModuleRegistry>
+
     // only built once a tv is paired, it pulls in the downloads
     @Inject
     lateinit var phoneLink: dagger.Lazy<com.mochyy.mochymusic.link.phone.PhoneLinkHost>
@@ -134,6 +137,10 @@ class App : Application(), SingletonImageLoader.Factory {
         if (isMainProcess(this)) com.mochyy.mochymusic.utils.chylog.ChyLog.start(this)
 
         PreferencesCache.start(this, applicationScope)
+        // Start packaged providers independently of playback service binding and the launch intro.
+        if (isMainProcess(this)) applicationScope.launch(Dispatchers.IO) {
+            moduleRegistry.get().awaitStartup()
+        }
         applicationScope.launch(Dispatchers.IO) {
             var previous: Boolean? = null
             dataStore.data.map { it[com.mochyy.mochymusic.constants.LastWaveOptInKey] != false }

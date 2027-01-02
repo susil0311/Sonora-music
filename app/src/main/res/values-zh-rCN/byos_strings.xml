@@ -5,8 +5,8 @@
     <string name="module_adds_canvas">Canvas</string>
 
     <string name="byos_offline_badge">本地离线模式</string>
-    <string name="byos_no_pack_title">未安装源包</string>
-    <string name="byos_no_pack_body">在添加用于串流、搜索、封面或歌词的 .mochypck 源包之前，Sonora 将以本地离线模式运行。</string>
+    <string name="byos_no_pack_title">在线曲库不可用</string>
+    <string name="byos_no_pack_body">仍可播放本地音乐。请在模块中检查已启用的音乐来源。</string>
     <string name="byos_import_pack">导入 .mochypck</string>
     <string name="byos_open_modules">管理模块与源包</string>
 

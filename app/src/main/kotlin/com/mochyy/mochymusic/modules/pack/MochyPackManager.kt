@@ -371,9 +371,22 @@ internal object MochyPackManager {
         Timber.tag(Tag).w(it, "Couldn't load pack %s", info.packId)
     }.getOrNull()
 
-    // Only the two assets generated at build time can supply the built-in catalog.
+    // Retry a failed extraction or class load once before the registry caches its list.
+    // A disabled catalog still has a descriptor and must stay disabled.
+    fun loadSonora(context: Context, prefs: SharedPreferences): LoadedPack? {
+        val first = openSonora(context, prefs)
+        if (first?.providers?.any { it.module.supportsCatalog } == true) return first
+        val retry = openSonora(context, prefs) ?: return first
+        val useRetry = first == null || retry.providers.any { it.module.supportsCatalog } ||
+            retry.providers.size > first.providers.size
+        val discarded = if (useRetry) first else retry
+        discarded?.providers?.forEach { runCatching { it.module.close() } }
+        return if (useRetry) retry else first
+    }
+
+    // Only the assets generated at build time can supply the built-in catalog.
     // No URI, downloaded code, or installed-pack preferences participate in this path.
-    fun loadSonora(context: Context, prefs: SharedPreferences): LoadedPack? = runCatching {
+    private fun openSonora(context: Context, prefs: SharedPreferences): LoadedPack? = runCatching {
         val inspected = context.assets.open("sonora/providers.idx").use { MochyPackReader.inspect(it) }
         check(inspected is PackInspectResult.Valid && inspected.header.moduleApiVersion == MODULE_API_VERSION)
         val index = inspected.index

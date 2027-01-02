@@ -4,8 +4,8 @@
     <string name="module_adds_cover">커버</string>
     <string name="module_adds_canvas">Canvas</string>
     <string name="byos_offline_badge">로컬 오프라인 모드</string>
-    <string name="byos_no_pack_title">설치된 소스 팩 없음</string>
-    <string name="byos_no_pack_body">스트리밍, 검색, 커버, 가사용 .mochypck 소스 팩을 추가하기 전까지 Sonora는 로컬 오프라인으로 작동해요.</string>
+    <string name="byos_no_pack_title">카탈로그를 사용할 수 없음</string>
+    <string name="byos_no_pack_body">로컬 음악은 계속 들을 수 있습니다. 모듈에서 음악 소스가 활성화되어 있는지 확인하세요.</string>
     <string name="byos_import_pack">.mochypck 가져오기</string>
     <string name="byos_open_modules">모듈 및 팩 관리</string>
     <string name="modules_pack_verified">인증된 공식 팩</string>
