@@ -30,6 +30,12 @@ import com.mochyy.mochymusic.utils.ArtistImageResolver
 import com.mochyy.mochymusic.utils.dataStore
 import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.module.catalog.CatalogItem
+import com.mochyy.mochymusic.module.catalog.PlaylistItem
+import com.mochyy.mochymusic.module.catalog.filterYoutubeShorts
+import com.mochyy.mochymusic.constants.HideYoutubeShortsKey
+import com.mochyy.mochymusic.importer.PendingYouTubePlaylists
+import com.mochyy.mochymusic.importer.YouTubeSessions
+import com.mochyy.mochymusic.db.entities.Playlist
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -52,6 +58,24 @@ import java.text.Collator
 import java.time.LocalDateTime
 import java.util.Locale
 import javax.inject.Inject
+
+internal data class LibraryPlaylistRow(val local: Playlist?, val remote: PlaylistItem?) {
+    val cover get() = local?.thumbnails?.firstOrNull() ?: remote?.thumbnail
+    val onlineOnly get() = local == null || (local.songCount == 0 && remote != null && (!local.playlist.isEditable || (local.playlist.remoteSongCount ?: 0) > 0))
+}
+
+internal fun mergeLibraryPlaylists(
+    local: List<Playlist>,
+    remote: List<PlaylistItem>,
+    deleted: Set<String>,
+    hideShorts: Boolean,
+): List<LibraryPlaylistRow> {
+    val online = remote.filterYoutubeShorts(hideShorts)
+        .filterNot { it.id.isBlank() || it.id == "LM" || it.id == "SE" || it.id in deleted }
+        .associateByTo(linkedMapOf<String, PlaylistItem>()) { it.id }
+    val rows = local.map { list -> LibraryPlaylistRow(list, list.playlist.browseId?.let { online.remove(it) }) }
+    return rows + online.values.map { LibraryPlaylistRow(null, it) }
+}
 
 // backs the library home screen, the four category counts and covers, the pinned grid and the recently added and downloaded preview cards, its own view model since home's speed dial pads pinned items out to 27 with filler and the library should only show what was really pinned
 @HiltViewModel
@@ -91,6 +115,18 @@ constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val playlists = database.playlists(PlaylistSortType.CREATE_DATE, true)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val version = YouTubeSessions.libraryChanges.value
+    internal val playlistRows = combine(
+        playlists,
+        AccountPlaylistIndex.observe(context, version),
+        context.dataStore.data.map { it[HideYoutubeShortsKey] ?: true }.distinctUntilChanged(),
+    ) { local, remote, hideShorts ->
+        if (version != YouTubeSessions.libraryChanges.value) return@combine emptyList<LibraryPlaylistRow>()
+        val deleted = PendingYouTubePlaylists.readState(context).deletes.mapTo(hashSetOf()) { it.browseId }
+        mergeLibraryPlaylists(local, remote, deleted, hideShorts)
+    }.flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val likedSongs = database.likedSongs(SongSortType.CREATE_DATE, true)

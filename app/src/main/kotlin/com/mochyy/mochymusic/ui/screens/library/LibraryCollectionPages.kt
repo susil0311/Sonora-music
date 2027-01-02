@@ -22,6 +22,12 @@ import com.mochyy.mochymusic.ui.component.LocalMenuState
 import com.mochyy.mochymusic.ui.menu.AlbumMenu
 import com.mochyy.mochymusic.ui.menu.ArtistMenu
 import com.mochyy.mochymusic.ui.menu.PlaylistMenu
+import com.mochyy.mochymusic.ui.menu.YouTubePlaylistMenu
+import com.mochyy.mochymusic.backend.CatalogBackend
+import com.mochyy.mochymusic.backend.completed
+import com.mochyy.mochymusic.importer.YouTubeSessions
+import androidx.compose.runtime.remember
+import kotlinx.coroutines.ensureActive
 import com.mochyy.mochymusic.viewmodels.LibraryHomeViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -128,7 +134,8 @@ internal fun LibraryArtistsPage(navController: NavController) {
 @Composable
 internal fun LibraryPlaylistsPage(navController: NavController) {
     val viewModel: LibraryHomeViewModel = hiltViewModel()
-    val playlists by viewModel.playlists.collectAsState()
+    val playlists by viewModel.playlistRows.collectAsState()
+    val version = remember { YouTubeSessions.libraryChanges.value }
     val resources = LocalContext.current.resources
     val database = LocalDatabase.current
     val player = LocalPlayerConnection.current
@@ -140,26 +147,54 @@ internal fun LibraryPlaylistsPage(navController: NavController) {
         title = title,
         pageKey = "playlists",
         items = playlists,
-        toEntry = { playlist ->
+        toEntry = { row ->
+            val local = row.local
+            val remote = row.remote
+            val target = if (row.onlineOnly) requireNotNull(remote).id else requireNotNull(local).id
             CollectionEntry(
-                id = playlist.id,
-                title = playlist.playlist.name,
-                subtitle = resources.getQuantityString(R.plurals.lib_song_count, playlist.songCount, playlist.songCount),
-                thumbnailUrl = playlist.thumbnails.firstOrNull(),
-                // the same key Home's cards use, so the playlist opens growing out of its cover
-                sharedElementKey = "playlist-${playlist.id}",
+                id = if (local == null) "youtube-$target" else local.id,
+                title = local?.playlist?.name ?: requireNotNull(remote).title,
+                subtitle = if (row.onlineOnly) remote?.songCountText else local?.let {
+                    resources.getQuantityString(R.plurals.lib_song_count, it.songCount, it.songCount)
+                },
+                thumbnailUrl = row.cover,
+                sharedElementKey = "playlist-$target",
             )
         },
         countText = { pluralStringResource(R.plurals.n_playlist, it, it) },
         searchPlaceholder = stringResource(R.string.lib_playlists_search),
-        onOpen = { playlist, _ -> navController.navigate("local_playlist/${playlist.id}") },
-        onMenu = { playlist ->
+        onOpen = { row, _ ->
+            if (row.onlineOnly) navController.navigate("online_playlist/${android.net.Uri.encode(requireNotNull(row.remote).id)}")
+            else navController.navigate("local_playlist/${requireNotNull(row.local).id}")
+        },
+        onMenu = { row ->
             menuState.show {
-                PlaylistMenu(playlist = playlist, coroutineScope = scope, onDismiss = menuState::dismiss, navController = navController)
+                val local = row.local
+                if (local != null) {
+                    PlaylistMenu(playlist = local, coroutineScope = scope, onDismiss = menuState::dismiss, navController = navController)
+                } else {
+                    YouTubePlaylistMenu(playlist = requireNotNull(row.remote), coroutineScope = scope, onDismiss = menuState::dismiss)
+                }
             }
         },
         onPlay = { ordered, shuffle ->
-            scope.playGathered(player, title, shuffle) { ordered.flatMap { list -> database.playlistSongs(list.id).first().map { it.song } } }
+            if (player != null) scope.launch {
+                val items = withContext(Dispatchers.IO) {
+                    ordered.flatMap { row ->
+                        ensureActive()
+                        if (version != YouTubeSessions.libraryChanges.value) throw kotlinx.coroutines.CancellationException()
+                        if (row.onlineOnly) {
+                            CatalogBackend.playlist(requireNotNull(row.remote).id).completed()
+                                .getOrNull()?.songs.orEmpty().map { it.toMediaItem() }
+                        } else {
+                            database.playlistSongs(requireNotNull(row.local).id).first().map { it.song.toMediaItem() }
+                        }
+                    }.distinctBy { it.mediaId }
+                }
+                if (items.isNotEmpty() && version == YouTubeSessions.libraryChanges.value) {
+                    player.playQueue(ListQueue(title = title, items = if (shuffle) items.shuffled() else items))
+                }
+            }
         },
         navController = navController,
     )

@@ -96,6 +96,7 @@ fun LibraryHomeScreen(
     val artists = if (needsLibrary) viewModel.artists.collectAsStateWithLifecycle().value else emptyList()
     val albums = if (needsLibrary) viewModel.albums.collectAsStateWithLifecycle().value else emptyList()
     val playlists = if (needsLibrary) viewModel.playlists.collectAsStateWithLifecycle().value else emptyList()
+    val playlistRows = if (all) viewModel.playlistRows.collectAsStateWithLifecycle().value else emptyList()
     val likedSongs = if (all) viewModel.likedSongs.collectAsStateWithLifecycle().value else emptyList()
     val importProgress = if (all || tab == LibraryTab.Imported) viewModel.importProgress.collectAsStateWithLifecycle() else null
     val downloads = if (all || tab == LibraryTab.Offline) importViewModel.downloads.collectAsStateWithLifecycle() else null
@@ -255,8 +256,8 @@ fun LibraryHomeScreen(
                         artistCovers = artists.take(4).map { it.artist.thumbnailUrl },
                         albums = albums.size,
                         albumCovers = albums.take(4).map { it.album.thumbnailUrl },
-                        playlists = playlists.size,
-                        playlistCovers = playlists.take(2).flatMap { it.thumbnails },
+                        playlists = playlistRows.size,
+                        playlistCovers = playlistRows.take(2).mapNotNull { it.cover },
                         likedSongs = likedSongs,
                         rewrapBanner = rewrapCard?.let { card ->
                             {

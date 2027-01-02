@@ -36,6 +36,9 @@ class HomeFeedCache(context: Context) {
     fun loadMusicVideos(): List<HomeVideo>? = load(KEY_MUSIC_VIDEOS)
     fun saveMusicVideos(value: List<HomeVideo>) = save(KEY_MUSIC_VIDEOS, value)
 
+    internal fun loadAccountPlaylists(key: String): List<com.mochyy.mochymusic.module.catalog.PlaylistItem>? = load(key)
+    internal fun saveAccountPlaylists(key: String, items: List<com.mochyy.mochymusic.module.catalog.PlaylistItem>) = save(key, items)
+
     fun loadCategories(): List<HomeCategory>? = load(KEY_CATEGORIES)
     fun saveCategories(value: List<HomeCategory>) = save(KEY_CATEGORIES, value)
 

@@ -24,7 +24,7 @@ import com.mochyy.mochymusic.module.catalog.ChartsPage
 import com.mochyy.mochymusic.module.catalog.ExplorePage
 import com.mochyy.mochymusic.module.catalog.HomePage
 import com.mochyy.mochymusic.module.catalog.ArtistPage
-import com.mochyy.mochymusic.backend.completed
+import kotlinx.coroutines.flow.collect
 import com.mochyy.mochymusic.constants.HideExplicitKey
 import com.mochyy.mochymusic.constants.HideVideoSongsKey
 import com.mochyy.mochymusic.constants.HideYoutubeShortsKey
@@ -1413,12 +1413,10 @@ class HomeViewModel @Inject constructor(
 
     private suspend fun loadAccountPlaylists() {
         val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, true)
-        CatalogBackend.library("FEmusic_liked_playlists").completed().onSuccess {
-            accountPlaylists.value = it.items.filterIsInstance<PlaylistItem>().distinctBy { it.id }
-                .filterNot { it.id == "SE" }
-                .filterYoutubeShorts(hideYoutubeShorts).distinctBy { it.id }
-        }.onFailure {
-            reportException(it)
+        AccountPlaylistIndex.observe(context, libraryVersion, refresh = true).collect { items ->
+            if (libraryVersion == libraryChanges.value) {
+                accountPlaylists.value = items.filterNot { it.id == "SE" }.filterYoutubeShorts(hideYoutubeShorts)
+            }
         }
     }
 
