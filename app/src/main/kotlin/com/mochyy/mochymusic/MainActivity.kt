@@ -730,12 +730,22 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                val setupCompleted by rememberPreference(com.mochyy.mochymusic.constants.SetupCompletedKey, false)
+                // seeded once per process since a restored backup can say setup is done on an install that never showed the wizard, kept as state so finishing the wizard dismisses it right away
+                var onboardedHere by remember { mutableStateOf(hasOnboardedOnThisInstall(context)) }
+                // a restore from setup restarts mochy with setup already marked done, so setup comes back once for the tutorial and the card
+                var finishingSetup by remember { mutableStateOf(com.mochyy.mochymusic.viewmodels.OnboardingViewModel.isResumingAfterRestore(context)) }
+                // Setup has no Home logo to land on. Decide once, before either intro starts.
+                val launchIntoHome = remember {
+                    introRequested && setupCompleted && onboardedHere && !finishingSetup &&
+                        (tabOpenedFromShortcut ?: defaultOpenTab) == NavigationTab.HOME
+                }
                 // a look theme holds the splash's black until it has loaded and plays its own startup if it has one, so mochy's intro steps aside
-                val lookStartup = remember { introRequested && com.mochyy.mochymusic.ui.launch.LookStartup.armed(this@MainActivity) }
+                val lookStartup = remember { launchIntoHome && com.mochyy.mochymusic.ui.launch.LookStartup.armed(this@MainActivity) }
 
                 // the intro flies the splash mark into Home's logo, so it plays only when Home is first
                 val launchIntro = remember {
-                    val plays = introRequested && !lookStartup && (tabOpenedFromShortcut ?: defaultOpenTab) == NavigationTab.HOME
+                    val plays = launchIntoHome && !lookStartup
                     introPlays = plays
                     if (introRequested && !plays) LaunchGate.skip()
                     // an anime icon's splash shows the icon itself, so the intro bounces out of it; every other launch starts from the bare mark
@@ -941,21 +951,38 @@ class MainActivity : ComponentActivity() {
                 )
                 val swipeToSong by rememberPreference(SwipeToSongKey, false)
 
-                val setupCompleted by rememberPreference(com.mochyy.mochymusic.constants.SetupCompletedKey, false)
                 var forceShowSetup by remember { mutableStateOf(false) }
-                // seeded once per process since a restored backup can say setup is done on an install that never showed the wizard, kept as state so finishing the wizard dismisses it right away
-                var onboardedHere by remember { mutableStateOf(hasOnboardedOnThisInstall(context)) }
                 // with more than one profile, who's listening is asked before the intro plays
                 var choosingProfile by remember { mutableStateOf(com.mochyy.mochymusic.ui.screens.profiles.ProfileGate.needed(context)) }
                 val profileSheet = remember { com.mochyy.mochymusic.ui.screens.profiles.ProfileSheetController() }
                 val profileQuickPopup = remember { com.mochyy.mochymusic.ui.screens.profiles.ProfileQuickPopupController() }
-                // a restore from setup restarts mochy with setup already marked done, so setup comes back once for the tutorial and the card
-                var finishingSetup by remember { mutableStateOf(com.mochyy.mochymusic.viewmodels.OnboardingViewModel.isResumingAfterRestore(context)) }
                 // a pack offered for a few days is asked about before the app shows, but never on top of setup
-                val specialOffer = remember { com.mochyy.mochymusic.ui.launch.SpecialOfferState(asks = introRequested) }
+                val specialOffer = remember { com.mochyy.mochymusic.ui.launch.SpecialOfferState(asks = launchIntoHome) }
+                // A slow disk read may outlive coroutine cancellation. Release the
+                // pending decision independently, without closing a visible offer.
+                LaunchedEffect(specialOffer) {
+                    if (launchIntoHome) {
+                        delay(2_000L)
+                        specialOffer.decide(null)
+                    }
+                }
                 val packOpening = remember { com.mochyy.mochymusic.ui.launch.PackOpeningState() }
                 LaunchedEffect(Unit) {
-                    if (introRequested) specialOffer.decide(if (setupCompleted && onboardedHere && !finishingSetup) specialPacks.get().due() else null)
+                    if (launchIntoHome) {
+                        val offer = try {
+                            if (setupCompleted && onboardedHere && !finishingSetup) {
+                                kotlinx.coroutines.withTimeoutOrNull(1_500L) {
+                                    withContext(Dispatchers.IO) { specialPacks.get().due() }
+                                }
+                            } else null
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            Timber.w(error, "Skipping launch offer")
+                            null
+                        }
+                        specialOffer.decide(offer)
+                    }
                     com.mochyy.mochymusic.ui.launch.LaunchGate.awaitIntro()
                     delay(6_000L)
                     specialPacks.get().refresh()

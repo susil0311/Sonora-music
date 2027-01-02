@@ -89,6 +89,12 @@ fun LookStartupOverlay(plays: Boolean, hold: Boolean) {
     var done by remember { mutableStateOf(!plays) }
     if (done) return
     val currentHold by rememberUpdatedState(hold)
+    LaunchedEffect(hold) {
+        if (!hold) {
+            delay(10_000L)
+            if (!currentHold) done = true
+        }
+    }
     val power = remember { Animatable(0f) }
     val typed = remember { Animatable(0f) }
     val exit = remember { Animatable(0f) }

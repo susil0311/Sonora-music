@@ -94,6 +94,7 @@ internal class SpecialOfferState(asks: Boolean) {
     val holds: Boolean get() = deciding || pack != null
 
     fun decide(found: SpecialPack?) {
+        if (!deciding) return
         pack = found
         deciding = false
     }

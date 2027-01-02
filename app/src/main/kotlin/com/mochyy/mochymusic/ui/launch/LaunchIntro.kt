@@ -263,6 +263,19 @@ internal fun LaunchIntroOverlay(
     // read once for the first frame: it has to match what the splash showed
     val iconArt = remember { state.icon?.let { LaunchIconArt(context, it) } }
 
+    // Independent of the animation coroutine: a stalled scene decode or frame
+    // must not leave a full-screen touch interceptor over Home.
+    LaunchedEffect(state, hold) {
+        if (!hold) {
+            kotlinx.coroutines.delay(10_000L)
+            if (!state.done && !currentHold) {
+                Timber.tag("LaunchIntro").w("Releasing stalled intro")
+                state.landed = true
+                LaunchGate.finish()
+                state.done = true
+            }
+        }
+    }
     LaunchedEffect(state) {
         // while Who's Listening is on screen, hold the mark still instead of letting the essentials timeout fly underneath it
         if (currentHold) snapshotFlow { !currentHold }.first { it }
