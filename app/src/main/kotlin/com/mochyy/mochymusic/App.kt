@@ -87,14 +87,18 @@ class App : Application(), SingletonImageLoader.Factory {
         if (com.mochyy.mochymusic.modules.pack.sandbox.PackSandbox.isSandboxProcess()) return
         // chylog is cilok
         if (com.mochyy.mochymusic.utils.chylog.ChyLog.isLogProcess()) return
+        if (isMainProcess(this)) StartupWatch.start()
         // init random-key vault first so transfer restore and settings can use it right away
         com.mochyy.mochymusic.utils.SecretVault.init(this)
         if (isMainProcess(this) && !isTelevision()) {
-            kotlinx.coroutines.runBlocking(Dispatchers.IO) { com.mochyy.mochymusic.importer.YouTubeSessions.start(this@App) }
+            StartupWatch.mark("account library")
+            runBlocking(Dispatchers.IO) { com.mochyy.mochymusic.importer.YouTubeSessions.start(this@App) }
         }
+        StartupWatch.mark("restore")
         com.mochyy.mochymusic.importer.transfer.TransferRestore.applyPending(this)
         if (isMainProcess(this) && !isTelevision()) {
-            kotlinx.coroutines.runBlocking(Dispatchers.IO) {
+            StartupWatch.mark("player preferences")
+            runBlocking(Dispatchers.IO) {
                 if (dataStore.data.first()[SeparateSonoraStyleKey] != true) {
                     dataStore.edit { prefs ->
                         val previous = prefs[PlayerStyleKey]
@@ -115,9 +119,11 @@ class App : Application(), SingletonImageLoader.Factory {
         }
         // the folders a move to another drive left behind, cleared once nothing has them open
         com.mochyy.mochymusic.playback.StoragePlaces.cleanUpLeftovers(this)
+        StartupWatch.mark("application dependencies")
         super.onCreate()
         if (isMainProcess(this)) com.mochyy.mochymusic.utils.ShaderKeep.restore(this)
 
+        StartupWatch.mark("language and preferences")
         AppLanguage.initialize(this)
         CrashHandler.install(this)
 
@@ -187,6 +193,7 @@ class App : Application(), SingletonImageLoader.Factory {
         }
 
         // observe settings once from a single collector instead of duplicating initial setup
+        StartupWatch.mark("app services")
         initializeStaticHooks()
         observeSettingsChanges()
 

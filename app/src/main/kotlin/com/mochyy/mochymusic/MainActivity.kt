@@ -209,7 +209,7 @@ import com.mochyy.mochymusic.ui.theme.MochyTheme
 import com.mochyy.mochymusic.ui.theme.extractThemeColor
 import com.mochyy.mochymusic.ui.utils.appBarScrollBehavior
 import com.mochyy.mochymusic.ui.utils.resetHeightOffset
-import com.mochyy.mochymusic.ui.utils.handOffToLaunchIntro
+import com.mochyy.mochymusic.ui.utils.afterFirstDraw
 import com.mochyy.mochymusic.ui.launch.LaunchGate
 import com.mochyy.mochymusic.ui.launch.LaunchIntroOverlay
 import com.mochyy.mochymusic.ui.launch.LaunchIntroState
@@ -317,12 +317,15 @@ class MainActivity : ComponentActivity() {
 
     // keeps the app's animation speed following android's own animation scale while we're open
     private var systemScaleObserver: android.database.ContentObserver? = null
-    private var introPlays = false
+    private var firstFrameDrawn = false
+    private var musicBound = false
+    private var notificationPermissionChecked = false
     private var rootGlassState: GlassState? = null
 
     private val serviceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             if (service is MusicBinder) {
+                StartupWatch.mark("music service connected")
                 try {
                     connectTo(service)
                     Timber.tag("MainActivity").d("PlayerConnection created successfully")
@@ -373,17 +376,31 @@ class MainActivity : ComponentActivity() {
             phoneLink.get().appShown()
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1000)
-            }
-        }
+        if (firstFrameDrawn || MusicService.isRunning) bindPlayback()
+    }
 
-        bindService(
-            Intent(this, MusicService::class.java),
-            serviceConnection,
-            BIND_AUTO_CREATE
-        )
+    private fun bindPlayback() {
+        if (!musicBound) {
+            StartupWatch.mark("music service binding")
+            musicBound = bindService(Intent(this, MusicService::class.java), serviceConnection, BIND_AUTO_CREATE)
+        }
+    }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        if (firstFrameDrawn) checkNotificationPermission()
+    }
+
+    private fun checkNotificationPermission() {
+        if (notificationPermissionChecked || isFinishing || isDestroyed ||
+            !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+        ) return
+        notificationPermissionChecked = true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1000)
+        }
     }
 
     override fun onStop() {
@@ -399,7 +416,10 @@ class MainActivity : ComponentActivity() {
             // the normal memory trim already discards the glass and idle videos
             (application as? App)?.let { com.mochyy.mochymusic.utils.AppMemory.onWindowHidden(it, it.applicationScope) }
         }
-        unbindService(serviceConnection)
+        if (musicBound) {
+            unbindService(serviceConnection)
+            musicBound = false
+        }
         super.onStop()
     }
 
@@ -484,7 +504,9 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen().handOffToLaunchIntro { introPlays }
+        // Android owns dismissal. The first frame must not depend on an exit animator.
+        StartupWatch.mark("activity dependencies")
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         // a tv that opens the phone app from an old shortcut gets the big-screen one instead
         if (savedInstanceState == null && intent?.action == Intent.ACTION_MAIN && isTelevision()) {
@@ -497,7 +519,7 @@ class MainActivity : ComponentActivity() {
         openedInProcess = true
         if (introRequested) LaunchGate.begin() else LaunchGate.skip()
         if (introRequested) {
-            animationPreload = lifecycleScope.launch {
+            animationPreload = lifecycleScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
                 com.mochyy.mochymusic.ui.launch.preloadAnimations(applicationContext)
             }
         }
@@ -531,6 +553,7 @@ class MainActivity : ComponentActivity() {
             com.mochyy.mochymusic.ui.utils.AppMotion.durationScale,
             lifecycle,
         )
+        StartupWatch.mark("first composition")
         setContent(parent = motionRecomposer) {
             mochyApp(
                 playerConnection = playerConnection,
@@ -538,6 +561,15 @@ class MainActivity : ComponentActivity() {
                 downloadUtil = downloadUtil,
                 syncUtils = syncUtils,
             )
+        }
+        window.decorView.afterFirstDraw {
+            if (isDestroyed || isFinishing) return@afterFirstDraw
+            StartupWatch.mark("first frame drawn")
+            firstFrameDrawn = true
+            LaunchGate.onSplashGone()
+            animationPreload?.start()
+            if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) bindPlayback()
+            checkNotificationPermission()
         }
     }
 
@@ -739,7 +771,6 @@ class MainActivity : ComponentActivity() {
                 // the intro flies the splash mark into Home's logo, so it plays only when Home is first
                 val launchIntro = remember {
                     val plays = launchIntoHome && !lookStartup
-                    introPlays = plays
                     if (introRequested && !plays) LaunchGate.skip()
                     // an anime icon's splash shows the icon itself, so the intro bounces out of it; every other launch starts from the bare mark
                     val icon = com.mochyy.mochymusic.utils.AppIcons.launchedFrom(intent)?.takeIf(com.mochyy.mochymusic.utils.AppIcons::splashShows)
