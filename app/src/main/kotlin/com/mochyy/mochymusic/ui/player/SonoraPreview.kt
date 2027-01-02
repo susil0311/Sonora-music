@@ -120,7 +120,7 @@ internal fun SonoraOrigin(modifier: Modifier, open: () -> Unit) {
     Text(
         text = androidx.compose.ui.res.stringResource(com.mochyy.mochymusic.R.string.s3_playing_from, title),
         color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+        fontSize = 11.sp, fontWeight = FontWeight.Medium,
         style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(
             color = Color.Black, blurRadius = 8f,
         )),
@@ -175,7 +175,7 @@ private fun StripText(line: StripLine, clock: () -> Long, animate: Boolean) {
         if (entry == null || !animate) 0f else stripScrollAmount(clock(), start, sungEnd)
     }
     val style = androidx.compose.material3.MaterialTheme.typography.titleMedium.copy(
-        fontSize = 15.5.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold,
+        fontSize = 15.5.sp, lineHeight = 24.sp, fontWeight = FontWeight.Medium,
     )
     if (timed != null) {
         com.mochyy.mochymusic.ui.player.sonora.SweptLyricLine(

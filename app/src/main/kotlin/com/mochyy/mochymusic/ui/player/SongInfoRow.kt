@@ -395,7 +395,7 @@ private fun SongLines(
             FadingOverflowText(
                 text = title,
                 style = androidx.compose.material3.MaterialTheme.typography.titleLarge.let {
-                    if (sonora) it.copy(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold)
+                    if (sonora) it.copy(fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
                     else it.copy(fontWeight = FontWeight.Bold)
                 },
                 color = Color.White,
@@ -438,7 +438,7 @@ private fun SongLines(
             Text(
                 text = artist,
                 style = androidx.compose.material3.MaterialTheme.typography.titleMedium.let {
-                    if (sonora) it.copy(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium) else it
+                    if (sonora) it.copy(fontSize = 19.sp, lineHeight = 24.sp, fontWeight = FontWeight.Normal) else it
                 },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

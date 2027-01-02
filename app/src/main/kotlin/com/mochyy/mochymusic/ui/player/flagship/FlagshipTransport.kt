@@ -153,7 +153,7 @@ fun FlagshipTransportRow(
                     shapes.pairWidth else unit
                 val skipTouch = if (sonora) 53.dp * fit else threeTouch
                 val playIcon = if (sonora) minOf(playTouch, if (compact) 58.dp else 74.dp) else null
-                val skipIcon = if (sonora) minOf(skipTouch, if (compact) 40.dp else 45.dp) else null
+                val skipIcon = if (sonora) minOf(skipTouch, if (compact) 40.dp else 53.dp) else null
                 if (flight != null) FlightLanding(flight, shapes, playUnit, circle, skipUnit, playIcon, skipIcon)
                 // Match SpaceAround, including the wider play target.
                 val edge = if (sonora && maxWidth > 0.dp) (skipTouch / 2 + (maxWidth - playTouch - skipTouch * 2) / 6) / maxWidth else 0f

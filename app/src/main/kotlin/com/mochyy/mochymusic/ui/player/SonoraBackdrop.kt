@@ -52,6 +52,7 @@ internal fun SonoraBackdrop(
     reduced: Boolean,
     seam: () -> Float,
     panel: () -> Float,
+    fullBleed: Boolean = false,
 ) {
     val context = LocalContext.current.applicationContext
     val (motion) = com.mochyy.mochymusic.utils.rememberPreference(
@@ -67,7 +68,7 @@ internal fun SonoraBackdrop(
         }
         artCache.get(cacheKey)?.let { value = it; return@produceState }
         val request = ImageRequest.Builder(context)
-            .data(url.resize(256, 256)).size(128, 128)
+            .data(url.resize(256, 256)).size(120, 120)
             .precision(Precision.EXACT).allowHardware(false).build()
         val image = context.imageLoader.execute(request).image
         value = withContext(Dispatchers.Default) {
@@ -86,7 +87,7 @@ internal fun SonoraBackdrop(
         frame.mesh?.let { mesh ->
             Canvas(Modifier.fillMaxSize()) {
                 if (size.height > 1f && size.width > 0f) drawMesh(mesh, seam().coerceIn(0f, size.height - 1f), 1f)
-                drawRect(MeshArtworkScrim)
+                drawRect(if (fullBleed) mesh.controlsScrim else MeshArtworkScrim)
             }
         }
         frame.blur?.let { bitmap ->
@@ -130,7 +131,7 @@ private fun LegacyDrift(colors: List<Color>, reduced: Boolean) {
 }
 
 // Artwork texture routines adapted from Sonora ArtworkMeshBackdrop and MeshGradient.
-private data class ArtworkMesh(val image: ImageBitmap)
+private data class ArtworkMesh(val image: ImageBitmap, val controlsScrim: Brush)
 private fun imageBitmapOf(pixels: IntArray, width: Int, height: Int) =
     Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888).asImageBitmap()
 
@@ -288,7 +289,17 @@ private fun meshOf(source: ImageBitmap, seed: Int): ArtworkMesh? {
         boxBlurPass(texels, scratch, MESH_TEX, MESH_TEX, MESH_BLUR_RADIUS, horizontal = true)
         boxBlurPass(scratch, texels, MESH_TEX, MESH_TEX, MESH_BLUR_RADIUS, horizontal = false)
     }
-    return ArtworkMesh(imageBitmapOf(texels, MESH_TEX, MESH_TEX))
+    // The first row is the cover edge stretched behind the title. Sample it
+    // once while preparing the mesh, never during a swipe or animation.
+    val light = (0 until cols).map { ColorUtils.calculateLuminance(grid[it]) }.average().toFloat()
+    val shade = ((light - .18f) / .62f).coerceIn(0f, 1f)
+    val scrim = if (shade == 0f) MeshArtworkScrim else Brush.verticalGradient(
+        0f to Color.Black.copy(alpha = .06f),
+        .48f to Color.Black.copy(alpha = .18f + .32f * shade),
+        .72f to Color.Black.copy(alpha = .23f + .20f * shade),
+        1f to Color.Black.copy(alpha = .30f + .08f * shade),
+    )
+    return ArtworkMesh(imageBitmapOf(texels, MESH_TEX, MESH_TEX), scrim)
 }
 
 // Keep the seam fixed and rotate the other rows together, preserving neighbours.

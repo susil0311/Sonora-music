@@ -828,7 +828,7 @@ private fun PlayerSheet(
         val bannerHeight = when {
             !bannerReady -> defaultCoverHeight
             sonoraPortrait -> maxOf(bannerBottom, screenWidth * (4f / 3f))
-            else -> bannerBottom
+            else -> bannerBottom + 10.dp
         }.coerceAtMost(screenHeight)
         val artOffset = with(density) {
             (bannerHeight - defaultCoverHeight).toPx()
@@ -1151,7 +1151,7 @@ private fun PlayerSheet(
                     discoverySleeve = sleeveRect,
                     measuredBanner = bannerReady,
                     sonoraFadeShare = if (bannerReady && bannerHeight > 0.dp) {
-                        0.42f * (bannerBottom / bannerHeight).coerceIn(0f, 1f)
+                        (if (sonoraPortrait) 0.42f else 0.34f) * (bannerBottom / bannerHeight).coerceIn(0f, 1f)
                     } else 0.42f,
                     onLongPressCover = holdToStudio,
                     studioArtModifier = if (playerStyle.flagshipFamily) {
@@ -1678,6 +1678,7 @@ private fun PlayerSheet(
             PlayerControlStack(
                 sonora = sonoraLayout,
                 volumeVisible = sonoraVolume,
+                fullBleed = measuredSleeve && sonoraFullBleed,
                 mochySpacer = transportSpacer,
                 topReserve = sleeveTop,
                 modifier = Modifier
@@ -2029,7 +2030,7 @@ private fun PlayerSheet(
             if (sonoraLayout && !studioEngaged && transition.page == PlayerPage.NONE && state.isExpanded) {
                 Column(
                     modifier = Modifier.align(Alignment.TopCenter)
-                        .padding(top = statusBarTopInset + if (sonoraHandle) 18.dp else 4.dp),
+                        .padding(top = statusBarTopInset + if (sonoraHandle) 12.dp else 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     if (sonoraOrigin) SonoraOrigin(Modifier.sonoraAdd(blendControls)) { transition.open(PlayerPage.QUEUE) }

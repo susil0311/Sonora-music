@@ -2500,6 +2500,7 @@ private fun SheetBackdrop(
                 reduced = reducedBlur,
                 seam = { coverRect().let { it[1] + it[3] } },
                 panel = lyricsProgressProvider,
+                fullBleed = endpointsPx.measuredBanner,
             )
         } else if (!alternateStyle && (trackInfo.thumbnailUrl != null || backgroundStyle != PlayerBackgroundStyle.COVER_GRADIENT)) {
             PlayerBackdropCrossfade(

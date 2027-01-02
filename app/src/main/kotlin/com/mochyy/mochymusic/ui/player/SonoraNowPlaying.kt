@@ -32,6 +32,7 @@ internal fun Modifier.sonoraHeader() = wrapContentWidth().widthIn(max = SonoraPl
 internal fun PlayerControlStack(
     sonora: Boolean,
     volumeVisible: Boolean,
+    fullBleed: Boolean = false,
     mochySpacer: Dp,
     topReserve: Dp,
     modifier: Modifier,
@@ -46,13 +47,14 @@ internal fun PlayerControlStack(
         }
         return
     }
-    SonoraNowPlaying(modifier, volumeVisible, topReserve, details, transport)
+    SonoraNowPlaying(modifier, volumeVisible, fullBleed, topReserve, details, transport)
 }
 
 @Composable
 private fun SonoraNowPlaying(
     modifier: Modifier,
     volumeVisible: Boolean,
+    fullBleed: Boolean,
     topReserve: Dp,
     details: @Composable () -> Unit,
     transport: @Composable () -> Unit,
@@ -76,9 +78,12 @@ private fun SonoraNowPlaying(
         val half = ((free - topReserve.roundToPx() - sleeve - base) / 2).coerceIn(0, 24.dp.roundToPx())
         val run = (base + 2 * half).coerceAtMost(free)
         val above = if (volumeVisible) 8.dp.roundToPx() + half else run / 2 - 4.5.dp.roundToPx()
+        val gap = above.coerceIn(0, run)
+        // Use only spare space above transport. Keep the keys and lower controls anchored.
+        val shift = if (fullBleed) (gap - 8.dp.roundToPx()).coerceIn(0, 10.dp.roundToPx()) else 0
         layout(bounds.maxWidth, info.height + keys.height + run) {
-            info.placeRelative(0, 0)
-            keys.placeRelative(0, info.height + above.coerceIn(0, run))
+            info.placeRelative(0, shift)
+            keys.placeRelative(0, info.height + gap)
         }
     }
 }

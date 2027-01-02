@@ -281,7 +281,7 @@ private fun AppleVolume(listening: Boolean, height: Dp = VolumeRowHeight, sonora
         modifier = Modifier
             .fillMaxWidth()
             .height(height)
-            .pointerInput(volume) {
+            .pointerInput(volume, sonora) {
                 val reach = StretchMax.toPx()
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
@@ -293,7 +293,8 @@ private fun AppleVolume(listening: Boolean, height: Dp = VolumeRowHeight, sonora
                     } ?: return@awaitEachGesture
                     settle[0]?.cancel()
                     scope.launch { held.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 500f)) }
-                    val track = (size.width - speakersWidth(SpeakerHeight.toPx()) - SpeakerGap.toPx() * 2f).coerceAtLeast(1f)
+                    val slots = if (sonora) 40.dp.toPx() else speakersWidth(SpeakerHeight.toPx())
+                    val track = (size.width - slots - SpeakerGap.toPx() * 2f).coerceAtLeast(1f)
                     // grab the line where it's drawn, even if it's still gliding after a key press
                     val start = line.value
                     fun follow() {
@@ -340,6 +341,8 @@ private fun AppleVolume(listening: Boolean, height: Dp = VolumeRowHeight, sonora
                 val iconPx = SpeakerHeight.toPx()
                 val quietPx = QuietSpeakerWidth * iconPx
                 val loudPx = LoudSpeakerWidth * iconPx
+                val quietSlot = if (sonora) 20.dp.toPx() else quietPx
+                val loudSlot = if (sonora) 20.dp.toPx() else loudPx
                 val gapPx = SpeakerGap.toPx()
                 val reach = StretchMax.toPx()
                 val body = speakerBody(iconPx)
@@ -349,8 +352,8 @@ private fun AppleVolume(listening: Boolean, height: Dp = VolumeRowHeight, sonora
                     val s = stretch.floatValue
                     val pull = (abs(s) / reach).coerceIn(0f, 1f)
                     val cy = size.height / 2f
-                    val left = quietPx + gapPx + minOf(s, 0f)
-                    val right = size.width - loudPx - gapPx + maxOf(s, 0f)
+                    val left = quietSlot + gapPx + minOf(s, 0f)
+                    val right = size.width - loudSlot - gapPx + maxOf(s, 0f)
                     // a little thinner the further it's stretched, like a band pulled tight
                     val thin = if (sonora) 6.dp else TrackThin
             val thick = if (sonora) 10.dp else TrackThick
@@ -363,14 +366,14 @@ private fun AppleVolume(listening: Boolean, height: Dp = VolumeRowHeight, sonora
                     if (filled > 0.5f) {
                         drawRoundRect(if (sonora && ink == null) Color.White.copy(alpha = .78f) else Color.White, Offset(left, top), Size(filled.coerceAtLeast(thickness), thickness), radius)
                     }
-                    val alpha = 0.6f + 0.4f * h.coerceAtMost(1f)
+                    val alpha = if (sonora && ink != null) 1f else 0.6f + 0.4f * h.coerceAtMost(1f)
                     drawQuietSpeaker(
-                        body, x = minOf(s, 0f) * 0.55f, cy, iconPx,
+                        body, x = (quietSlot - quietPx) / 2f + minOf(s, 0f) * 0.55f, cy, iconPx,
                         grow = 1f + 0.1f * h + 0.12f * if (s < 0f) pull else 0f,
                         alpha = alpha, mute = speakers.mute.value,
                     )
                     drawLoudSpeaker(
-                        body, stroke, x = size.width - loudPx + maxOf(s, 0f) * 0.55f, cy, iconPx,
+                        body, stroke, x = size.width - (loudSlot + loudPx) / 2f + maxOf(s, 0f) * 0.55f, cy, iconPx,
                         grow = 1f + 0.1f * h + 0.12f * if (s > 0f) pull else 0f,
                         alpha = alpha, level = level, echo = speakers.echo.value,
                     )
@@ -440,8 +443,15 @@ private fun OutputPill(onClick: () -> Unit, modifier: Modifier = Modifier, label
         else -> stringResource(active.kind.labelRes())
     }
     if (labelOnly) {
-        Box(modifier.height(SonoraDeviceHeight).padding(top = 18.dp).clickable(onClick = onClick), contentAlignment = Alignment.TopCenter) {
-            Text(label, fontSize = 12.sp, color = Color.White.copy(alpha = 0.72f),
+        val caption = if (!isCasting && active?.kind == AudioOutputs.Kind.PHONE) {
+            val name by com.mochyy.mochymusic.utils.rememberPreference(
+                com.mochyy.mochymusic.constants.AccountNameKey, defaultValue = "",
+            )
+            val first = remember(name) { name.trim().takeWhile { !it.isWhitespace() } }
+            if (first.isBlank()) label else stringResource(R.string.sonora_personal_phone, first)
+        } else label
+        Box(modifier.height(SonoraDeviceHeight).padding(top = 13.dp).clickable(onClick = onClick), contentAlignment = Alignment.TopCenter) {
+            Text(caption, fontSize = 11.sp, fontWeight = FontWeight.Normal, color = Color.White.copy(alpha = 0.62f),
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         return
